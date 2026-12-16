@@ -303,6 +303,29 @@
   .meta-line b{color:var(--muted);font-weight:600}
   .meta-line .mono{font-family:var(--mono);font-size:11.5px}
 
+  /* ---------- designated open / save folders ---------- */
+  .folder-panel{margin-top:14px}
+  .folder-panel .desc{margin-bottom:6px}
+  .folder-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
+  .folder-row:last-child{padding-bottom:2px}
+  .folder-icon{flex:0 0 26px;color:var(--faint);display:flex;align-items:center;justify-content:center}
+  .folder-info{flex:1;min-width:0}
+  .folder-label{font-size:12px;font-weight:700;color:var(--faint);letter-spacing:.02em}
+  .folder-name{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .folder-status{font-size:12.5px;color:var(--muted);line-height:1.5}
+  .folder-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .folder-actions .btn{min-height:40px;padding:0 13px;font-size:13.5px;white-space:nowrap}
+  .folder-actions .folder-clear{color:var(--muted)}
+  .folder-unsupported{font-size:13.5px;color:var(--muted);line-height:1.65;margin:4px 0 2px}
+  .save-destination{font-size:12.5px;color:var(--muted);line-height:1.55;margin:9px 0 0;overflow-wrap:anywhere}
+  .save-destination b{color:var(--text)}
+  .cap-item .cap-saved{font-size:11.5px;font-weight:700;color:var(--green);padding:3px 2px 0}
+  @media (max-width:560px){
+    .folder-row{align-items:flex-start;flex-wrap:wrap}
+    .folder-info{flex:1 1 calc(100% - 42px)}
+    .folder-actions{width:100%;justify-content:flex-start;padding-left:38px}
+  }
+
   /* ---------- control deck: playback + trim/capture/export, right under the video ---------- */
   .deck{display:block}
   .deck-play{min-width:0}
@@ -339,7 +362,7 @@
     bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     background:#26262f;color:#fff;font-size:14px;font-weight:600;padding:12px 18px;border-radius:13px;
     box-shadow:0 8px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
-    max-width:min(92vw,440px);text-align:center;
+    max-width:min(92vw,440px);text-align:center;overflow-wrap:anywhere;
   }
   .toast.show{opacity:1;transform:translate(-50%,0)}
 
@@ -386,6 +409,44 @@
         <span><b>영상만</b> 핀치 줌</span>
       </div>
     </div>
+
+    <section class="panel folder-panel" id="folderPanel" aria-label="폴더 지정">
+      <h2>폴더 지정</h2>
+      <p class="desc" id="folderDesc">한 번 지정하면 다음에 열 때도 기억합니다. 브라우저가 권한을 다시 물으면 버튼 한 번으로 이어서 쓸 수 있어요.</p>
+      <div id="folderControls">
+        <div class="folder-row">
+          <div class="folder-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </div>
+          <div class="folder-info">
+            <div class="folder-label">열기 폴더</div>
+            <div class="folder-name" id="openFolderName">지정 안 함</div>
+            <div class="folder-status" id="openFolderStatus"></div>
+          </div>
+          <div class="folder-actions">
+            <button class="btn" id="reopenFolderBtn" type="button" hidden>다시 열기</button>
+            <button class="btn" id="openFolderBtn" type="button">열기 폴더 지정</button>
+            <button class="btn folder-clear" id="clearOpenFolderBtn" type="button" hidden>해제</button>
+          </div>
+        </div>
+        <div class="folder-row">
+          <div class="folder-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9.5 13.5 12 16l2.5-2.5"/></svg>
+          </div>
+          <div class="folder-info">
+            <div class="folder-label">저장 폴더</div>
+            <div class="folder-name" id="saveFolderName">지정 안 함</div>
+            <div class="folder-status" id="saveFolderStatus"></div>
+          </div>
+          <div class="folder-actions">
+            <button class="btn" id="savePermissionBtn" type="button" hidden>권한 허용</button>
+            <button class="btn" id="saveFolderBtn" type="button">저장 폴더 지정</button>
+            <button class="btn folder-clear" id="clearSaveFolderBtn" type="button" hidden>해제</button>
+          </div>
+        </div>
+      </div>
+      <p class="folder-unsupported" id="folderUnsupported" hidden>이 브라우저에서는 폴더 지정이 안 돼 다운로드 폴더에 저장됩니다. 파일 선택과 캡쳐·영상 저장은 그대로 쓸 수 있고, 윈도우 Chrome이나 Edge에서 열면 열기·저장 폴더를 지정할 수 있어요.</p>
+    </section>
 
   </section>
 
@@ -545,6 +606,7 @@
           </div>
           <button class="btn" id="exportCancelBtn" type="button" hidden>저장 취소</button>
         </div>
+        <p class="save-destination" id="saveDestination"></p>
         <p class="export-hint">핀치·더블탭·마우스 휠을 쓰면 화면 전체가 아니라 영상 부분만 확대됩니다. 구간 영상은 실시간 녹화라 선택한 길이만큼 걸리고, 끊기면 해상도를 낮춰 보세요. 캡쳐는 늘 원본 해상도입니다.</p>
         <div class="progress" id="exportProgress" hidden><i id="exportBar"></i></div>
         <div class="export-msg" id="exportMsg"></div>
@@ -560,6 +622,7 @@
       </div>
     </div>
 
+    <div id="folderSlot"></div>
     <div class="meta-line" id="metaLine"></div>
 
   </section>
@@ -930,7 +993,11 @@ var els = {};
  "playBtn","playIcon","pauseIcon","rateCtl","continuousBtn","channels","panels","segPanel","segList","segDesc",
  "trimStartBtn","trimEndBtn","trimStartT","trimEndT","trimInfo","trimLoopBtn","exportBtn","exportCancelBtn",
  "exportProgress","exportBar","exportMsg","captures","metaLine","toast",
- "zoomBar","zoomScale","zoomIn","zoomOut","zoomReset"
+ "zoomBar","zoomScale","zoomIn","zoomOut","zoomReset",
+ "folderPanel","folderSlot","folderControls","folderDesc","folderUnsupported",
+ "openFolderName","openFolderStatus","openFolderBtn","reopenFolderBtn","clearOpenFolderBtn",
+ "saveFolderName","saveFolderStatus","saveFolderBtn","savePermissionBtn","clearSaveFolderBtn",
+ "saveDestination"
 ].forEach(function (id) { els[id] = $(id); });
 
 var toastTimer = null;
@@ -1187,7 +1254,7 @@ applyZoom();
 /* ---------- segment loading ---------- */
 function loadFiles(files) {
   var segments = groupFiles(files);
-  if (!segments.length) { toast("MP4 파일을 찾지 못했어요. 테슬라 블랙박스 영상을 선택해 주세요."); return; }
+  if (!segments.length) { toast("MP4 파일을 찾지 못했어요. 테슬라 블랙박스 영상을 선택해 주세요."); return 0; }
   state.segments.forEach(function (s) {
     Object.keys(s.urls).forEach(function (k) { URL.revokeObjectURL(s.urls[k]); });
   });
@@ -1196,10 +1263,396 @@ function loadFiles(files) {
   state.quad = false;
   els.emptyView.hidden = true;
   els.viewer.hidden = false;
+  // The same folder panel follows the viewer, below the playback and
+  // capture controls so it never pushes them off the first screen.
+  els.folderSlot.appendChild(els.folderPanel);
   renderSegmentList();
   loadSegment(0, false);
   window.scrollTo(0, 0);
+  return segments.length;
 }
+
+/* ---------- designated folders (File System Access API) ----------
+   Chrome and Edge can keep a directory handle the user picked, so the
+   TeslaCam folder can be reopened recursively and captures/clips can be
+   written straight into a chosen folder. Only the two handles live in
+   IndexedDB — no video or vehicle data is stored. Browsers without the
+   API (iPhone Safari, Firefox) never see the buttons and keep the plain
+   file picker plus browser downloads. */
+/* FOLDERS-START */
+var folderState = {
+  supported: typeof window.showDirectoryPicker === "function",
+  openHandle: null,
+  saveHandle: null,
+  openPermission: "",
+  savePermission: "",
+  openMessage: "",
+  scanStatus: "",
+  scanning: false
+};
+var FOLDER_DB_NAME = "tesla-dashcam-viewer";
+var FOLDER_STORE_NAME = "folder-handles";
+
+function folderDatabase() {
+  return new Promise(function (resolve, reject) {
+    if (!window.indexedDB) { reject(new Error("IndexedDB unavailable")); return; }
+    var request;
+    try { request = window.indexedDB.open(FOLDER_DB_NAME, 1); }
+    catch (e) { reject(e); return; }
+    request.onupgradeneeded = function () {
+      var db = request.result;
+      if (!db.objectStoreNames.contains(FOLDER_STORE_NAME)) db.createObjectStore(FOLDER_STORE_NAME);
+    };
+    request.onsuccess = function () { resolve(request.result); };
+    request.onerror = function () { reject(request.error); };
+    request.onblocked = function () { reject(new Error("IndexedDB blocked")); };
+  });
+}
+function folderDatabaseRequest(mode, makeRequest) {
+  return folderDatabase().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx, request;
+      try {
+        tx = db.transaction(FOLDER_STORE_NAME, mode);
+        request = makeRequest(tx.objectStore(FOLDER_STORE_NAME));
+      } catch (e) { db.close(); reject(e); return; }
+      request.onsuccess = function () { resolve(request.result); };
+      request.onerror = function () { reject(request.error); };
+      tx.oncomplete = function () { db.close(); };
+      tx.onerror = function () { db.close(); };
+      tx.onabort = function () { db.close(); };
+    });
+  });
+}
+async function folderHandleGet(key) {
+  try {
+    return await folderDatabaseRequest("readonly", function (store) { return store.get(key); }) || null;
+  } catch (e) { return null; }
+}
+async function folderHandleSet(key, handle) {
+  try {
+    await folderDatabaseRequest("readwrite", function (store) { return store.put(handle, key); });
+    return true;
+  } catch (e) { return false; }
+}
+async function folderHandleDelete(key) {
+  try {
+    await folderDatabaseRequest("readwrite", function (store) { return store.delete(key); });
+    return true;
+  } catch (e) { return false; }
+}
+
+async function queryFolderPermission(handle, mode) {
+  if (!handle) return "";
+  if (typeof handle.queryPermission !== "function") return "granted";
+  try { return await handle.queryPermission({ mode: mode }); }
+  catch (e) { return "prompt"; }
+}
+async function ensureFolderPermission(handle, mode, request) {
+  var permission = await queryFolderPermission(handle, mode);
+  if (permission === "granted" || !request || !handle ||
+      typeof handle.requestPermission !== "function") return permission;
+  try { return await handle.requestPermission({ mode: mode }); }
+  catch (e) { return "denied"; }
+}
+async function ensureSaveFolderPermission(request) {
+  if (!folderState.saveHandle) return "";
+  folderState.savePermission =
+    await ensureFolderPermission(folderState.saveHandle, "readwrite", request);
+  renderFolders();
+  return folderState.savePermission;
+}
+
+function renderFolders() {
+  var supported = folderState.supported;
+  els.folderControls.hidden = !supported;
+  els.folderDesc.hidden = !supported;
+  els.folderUnsupported.hidden = supported;
+  if (!supported) {
+    els.saveDestination.innerHTML = "저장 위치 <b>브라우저 다운로드 폴더</b>";
+    return;
+  }
+
+  var open = folderState.openHandle, save = folderState.saveHandle;
+  els.openFolderName.textContent = open ? open.name : "지정 안 함";
+  els.openFolderName.title = open ? open.name : "";
+  els.openFolderStatus.textContent = folderState.scanning
+    ? (folderState.scanStatus || "하위 폴더까지 훑는 중…")
+    : !open
+      ? "TeslaCam 폴더를 지정하면 RecentClips·SavedClips·SentryClips 같은 하위 폴더까지 찾아 구간별로 정리합니다."
+      : folderState.openPermission === "denied"
+        ? "권한이 없어 열 수 없습니다. 폴더를 다시 지정해 주세요."
+        : folderState.openPermission !== "granted"
+          ? "브라우저 권한 확인이 필요합니다. '다시 열기'를 누르면 확인창이 뜹니다."
+          : folderState.openMessage || "하위 폴더까지 포함해 테슬라 블랙박스 영상을 엽니다.";
+  els.openFolderBtn.textContent = open ? "폴더 변경" : "열기 폴더 지정";
+  els.openFolderBtn.disabled = folderState.scanning;
+  els.reopenFolderBtn.hidden = !open;
+  els.reopenFolderBtn.disabled = folderState.scanning;
+  els.clearOpenFolderBtn.hidden = !open;
+  els.clearOpenFolderBtn.disabled = folderState.scanning;
+
+  els.saveFolderName.textContent = save ? save.name : "지정 안 함";
+  els.saveFolderName.title = save ? save.name : "";
+  els.saveFolderStatus.textContent = !save
+    ? "지정하면 캡쳐는 '캡쳐', 구간 영상은 '편집본' 하위 폴더에 바로 저장됩니다."
+    : folderState.savePermission === "denied"
+      ? "권한이 없어 쓸 수 없습니다. 폴더를 다시 지정하거나 해제하면 다운로드로 저장됩니다."
+      : folderState.savePermission !== "granted"
+        ? "브라우저 권한 확인이 필요합니다. 저장할 때도 다시 확인할 수 있어요."
+        : "캡쳐 · 편집본 하위 폴더에 분류해 저장합니다. 같은 이름이 있으면 번호를 붙입니다.";
+  els.saveFolderBtn.textContent = save ? "폴더 변경" : "저장 폴더 지정";
+  els.savePermissionBtn.hidden = !save || folderState.savePermission === "granted";
+  els.clearSaveFolderBtn.hidden = !save;
+
+  els.saveDestination.innerHTML = save
+    ? "저장 위치 <b>" + esc(save.name) + "</b> / 캡쳐 · 편집본" +
+      (folderState.savePermission === "granted" ? "" : " · 권한 확인 필요")
+    : "저장 위치 <b>브라우저 다운로드 폴더</b>";
+}
+
+/* Walk the chosen folder and everything under it. Only TeslaCam-style
+   names are taken, the same clip copied into two event folders counts
+   once, and File objects are fetched in small batches so a full USB
+   stick does not stall the page. */
+async function collectTeslaFolderFiles(root, onStatus) {
+  var found = [], stack = [{ handle: root, path: "", depth: 0 }], directories = 0;
+  while (stack.length) {
+    var current = stack.pop();
+    var iterable;
+    try {
+      iterable = typeof current.handle.values === "function"
+        ? current.handle.values() : current.handle.entries();
+    } catch (e) {
+      if (current.depth === 0) throw e;
+      continue;
+    }
+    var iterator = iterable[Symbol.asyncIterator]();
+    while (true) {
+      var step;
+      try { step = await iterator.next(); }
+      catch (e) {
+        if (current.depth === 0) throw e;
+        break;
+      }
+      if (step.done) break;
+      var entry = Array.isArray(step.value) ? step.value[1] : step.value;
+      if (!entry) continue;
+      var path = current.path ? current.path + "/" + entry.name : entry.name;
+      if (entry.kind === "directory") {
+        if (current.depth < 10) {
+          stack.push({ handle: entry, path: path, depth: current.depth + 1 });
+        }
+      } else if (entry.kind === "file" && NAME_RE.test(entry.name)) {
+        found.push({ handle: entry, name: entry.name, path: path });
+      }
+    }
+    directories++;
+    if (onStatus && directories % 20 === 0) {
+      onStatus("하위 폴더까지 훑는 중… 영상 " + found.length + "개 발견");
+    }
+  }
+
+  found.sort(function (a, b) { return a.path < b.path ? -1 : a.path > b.path ? 1 : 0; });
+  var seen = {}, unique = [];
+  found.forEach(function (item) {
+    var key = item.name.toLowerCase();
+    if (seen[key]) return;
+    seen[key] = true;
+    unique.push(item);
+  });
+
+  var files = [];
+  for (var i = 0; i < unique.length; i += 32) {
+    var batch = await Promise.all(unique.slice(i, i + 32).map(async function (item) {
+      try { return await item.handle.getFile(); } catch (e) { return null; }
+    }));
+    batch.forEach(function (file) { if (file) files.push(file); });
+    if (onStatus) onStatus("영상 파일 " + files.length + " / " + unique.length + "개 확인 중…");
+  }
+  return files;
+}
+
+async function scanOpenFolder(options) {
+  options = options || {};
+  var handle = folderState.openHandle;
+  if (!handle || folderState.scanning) return false;
+  folderState.scanning = true;
+  folderState.scanStatus = "하위 폴더까지 훑는 중…";
+  folderState.openMessage = "";
+  renderFolders();
+  try {
+    var files = await collectTeslaFolderFiles(handle, function (message) {
+      folderState.scanStatus = message;
+      renderFolders();
+    });
+    if (!files.length) {
+      folderState.openMessage =
+        "테슬라 블랙박스 MP4를 찾지 못했습니다. TeslaCam 폴더인지 확인해 주세요.";
+      if (!options.quiet) toast(folderState.openMessage);
+      return false;
+    }
+    if (options.onlyIfEmpty && state.segments.length) {
+      folderState.openMessage =
+        "영상 " + files.length + "개를 찾았습니다. '다시 열기'를 누르면 이 폴더로 바꿉니다.";
+      return false;
+    }
+    var count = loadFiles(files);
+    folderState.openMessage = count + "개 구간 · 영상 " + files.length + "개";
+    if (!options.quiet) toast("'" + handle.name + "' 폴더에서 " + count + "개 구간을 열었어요.");
+    return !!count;
+  } catch (e) {
+    folderState.openMessage =
+      "폴더를 열지 못했습니다. USB가 연결돼 있는지 확인한 뒤 다시 열어 주세요.";
+    if (!options.quiet) toast(folderState.openMessage);
+    return false;
+  } finally {
+    folderState.scanning = false;
+    folderState.scanStatus = "";
+    renderFolders();
+  }
+}
+
+async function pickOpenFolder() {
+  if (!folderState.supported || folderState.scanning) return;
+  var handle;
+  try {
+    handle = await window.showDirectoryPicker({ id: "tesla-dashcam-open", mode: "read" });
+  } catch (e) {
+    if (e && e.name === "AbortError") return;   // cancelled: change nothing
+    toast("이 화면에서는 폴더 선택창을 열 수 없어요. 파일 선택을 사용해 주세요.");
+    return;
+  }
+  folderState.openHandle = handle;
+  folderState.openPermission = await queryFolderPermission(handle, "read");
+  folderState.openMessage = "";
+  renderFolders();
+  await folderHandleSet("open", handle);
+  if (folderState.openPermission === "granted") await scanOpenFolder();
+}
+
+async function reopenFolder() {
+  if (!folderState.openHandle || folderState.scanning) return;
+  folderState.openPermission =
+    await ensureFolderPermission(folderState.openHandle, "read", true);
+  renderFolders();
+  if (folderState.openPermission === "granted") await scanOpenFolder();
+}
+
+async function ensureSaveSubfolders(handle) {
+  try {
+    await handle.getDirectoryHandle("캡쳐", { create: true });
+    await handle.getDirectoryHandle("편집본", { create: true });
+    return true;
+  } catch (e) { return false; }
+}
+
+async function pickSaveFolder() {
+  if (!folderState.supported) return;
+  var handle;
+  try {
+    handle = await window.showDirectoryPicker({ id: "tesla-dashcam-save", mode: "readwrite" });
+  } catch (e) {
+    if (e && e.name === "AbortError") return;   // cancelled: change nothing
+    toast("이 화면에서는 폴더 선택창을 열 수 없어요. 다운로드 폴더에 저장됩니다.");
+    return;
+  }
+  folderState.saveHandle = handle;
+  folderState.savePermission = await queryFolderPermission(handle, "readwrite");
+  renderFolders();
+  await folderHandleSet("save", handle);
+  if (folderState.savePermission === "granted") await ensureSaveSubfolders(handle);
+  toast("'" + handle.name + "' 폴더로 저장 위치를 지정했어요. 캡쳐와 편집본으로 나눠 저장됩니다.");
+}
+
+async function grantSaveFolder() {
+  if (!folderState.saveHandle) return;
+  if (await ensureSaveFolderPermission(true) === "granted") {
+    await ensureSaveSubfolders(folderState.saveHandle);
+    toast("'" + folderState.saveHandle.name + "' 폴더에 저장할 수 있습니다.");
+  }
+}
+
+async function clearOpenFolder() {
+  folderState.openHandle = null;
+  folderState.openPermission = "";
+  folderState.openMessage = "";
+  renderFolders();
+  await folderHandleDelete("open");
+  toast("열기 폴더 지정을 해제했어요. 지금 열린 영상은 그대로입니다.");
+}
+
+async function clearSaveFolder() {
+  folderState.saveHandle = null;
+  folderState.savePermission = "";
+  renderFolders();
+  await folderHandleDelete("save");
+  toast("저장 폴더 지정을 해제했어요. 이제 다운로드 폴더에 저장됩니다.");
+}
+
+/* Never overwrite: "clip.png", then "clip (2).png", "clip (3).png"… */
+async function uniqueFileHandle(dir, filename) {
+  var dot = filename.lastIndexOf(".");
+  var base = dot > 0 ? filename.slice(0, dot) : filename;
+  var ext = dot > 0 ? filename.slice(dot) : "";
+  for (var i = 1; i <= 999; i++) {
+    var candidate = i === 1 ? filename : base + " (" + i + ")" + ext;
+    try {
+      await dir.getFileHandle(candidate);
+    } catch (e) {
+      if (e && e.name === "TypeMismatchError") continue;
+      if (!e || e.name !== "NotFoundError") throw e;
+      return { name: candidate, handle: await dir.getFileHandle(candidate, { create: true }) };
+    }
+  }
+  throw new Error("No free filename");
+}
+
+/* Write into the designated folder, or return null so the caller falls
+   back to a browser download. Permission is only queried here: callers
+   ask for it while the user's click still counts, because a finished
+   real-time export is far too late to show a permission prompt. */
+async function writeBlobToSaveFolder(blob, subfolder, filename) {
+  var handle = folderState.saveHandle;
+  if (!handle) return null;
+  folderState.savePermission = await queryFolderPermission(handle, "readwrite");
+  renderFolders();
+  if (folderState.savePermission !== "granted") return null;
+  try {
+    var dir = await handle.getDirectoryHandle(subfolder, { create: true });
+    var unique = await uniqueFileHandle(dir, filename);
+    var writable = await unique.handle.createWritable();
+    try {
+      await writable.write(blob);
+      await writable.close();
+    } catch (e) {
+      try { await writable.abort(); } catch (ignored) {}
+      throw e;
+    }
+    return { folder: handle.name, subfolder: subfolder, name: unique.name };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function initFolders() {
+  renderFolders();
+  if (!folderState.supported) return;
+  var handles = await Promise.all([folderHandleGet("open"), folderHandleGet("save")]);
+  if (handles[0] && handles[0].kind === "directory") folderState.openHandle = handles[0];
+  if (handles[1] && handles[1].kind === "directory") folderState.saveHandle = handles[1];
+  folderState.openPermission = await queryFolderPermission(folderState.openHandle, "read");
+  folderState.savePermission = await queryFolderPermission(folderState.saveHandle, "readwrite");
+  renderFolders();
+  // Permission still granted: reopen the folder straight away, unless the
+  // user has already picked files by hand. "prompt" waits for the button,
+  // because a permission request needs a user gesture.
+  if (folderState.openHandle && folderState.openPermission === "granted" &&
+      !state.segments.length) {
+    await scanOpenFolder({ onlyIfEmpty: true, quiet: true });
+  }
+}
+/* FOLDERS-END */
 
 function loadSegment(index, autoplay) {
   if (state.exporting) return;
@@ -1847,6 +2300,10 @@ function captureFrame(withInfo) {
   var v = activeVideo(), seg = currentSeg();
   if (!v || !v.videoWidth) { toast("영상이 아직 준비되지 않았어요."); return; }
   var t = v.currentTime;
+  // Ask for folder permission while the click still counts, but do not
+  // wait for it: the frame below must be the one on screen right now.
+  var permissionReady = folderState.saveHandle
+    ? ensureSaveFolderPermission(true) : Promise.resolve("");
   // The frame itself is always the untouched original resolution; the
   // vehicle data goes in a strip below it, never over the picture.
   var dash = withInfo ? createDashboardRenderer(v.videoWidth, seg, state.channel) : null;
@@ -1862,23 +2319,35 @@ function captureFrame(withInfo) {
   var name = seg.stamp + "-" + state.channel + "_" + fmtClock(t).replace(":", "-") +
              "-" + String(Math.floor((t % 1) * 1000)).padStart(3, "0") +
              (withInfo ? "_info" : "") + ".png";
-  canvas.toBlob(function (blob) {
+  canvas.toBlob(async function (blob) {
     if (!blob) { toast("캡쳐에 실패했어요."); return; }
     var url = URL.createObjectURL(blob);
+    var saved = null;
+    if (folderState.saveHandle) {
+      await permissionReady;
+      saved = await writeBlobToSaveFolder(blob, "캡쳐", name);
+    }
     var item = document.createElement("div");
     item.className = "cap-item";
     item.innerHTML = '<img alt="캡쳐한 프레임"><div class="cap-t">' +
       esc(chanLabel(state.channel)) + " " + fmtClockMs(t) + " · " + v.videoWidth + "×" + v.videoHeight +
-      (withInfo ? " + 정보" : " 원본") +
-      '</div><a download="' + esc(name) + '">PNG 저장</a>';
+      (withInfo ? " + 정보" : " 원본") + "</div>" +
+      (saved ? '<div class="cap-saved">캡쳐 폴더에 저장됨</div>' : "") +
+      '<a download="' + esc(saved ? saved.name : name) + '">' +
+      (saved ? "다운로드도 하기" : "PNG 저장") + "</a>";
     item.querySelector("img").src = url;
     var a = item.querySelector("a");
     a.href = url;
     els.captures.prepend(item);
-    a.click();
-    toast(withInfo
-      ? "날짜시간·GPS·차량 정보를 포함해 캡쳐했어요. 영상 부분은 원본 " + v.videoWidth + "×" + v.videoHeight + " 그대로입니다."
-      : "원본 해상도 " + v.videoWidth + "×" + v.videoHeight + "로 캡쳐했어요.");
+    if (!saved) a.click();   // no folder, or the write failed: browser download
+    toast(saved
+      ? "'" + saved.folder + "/캡쳐' 폴더에 저장했어요. " + saved.name +
+        " · 영상 부분은 원본 " + v.videoWidth + "×" + v.videoHeight + " 그대로입니다."
+      : folderState.saveHandle
+        ? "지정 폴더에 저장하지 못해 다운로드로 저장했어요."
+        : withInfo
+          ? "날짜시간·GPS·차량 정보를 포함해 캡쳐했어요. 영상 부분은 원본 " + v.videoWidth + "×" + v.videoHeight + " 그대로입니다."
+          : "원본 해상도 " + v.videoWidth + "×" + v.videoHeight + "로 캡쳐했어요.");
   }, "image/png");
 }
 
@@ -1929,6 +2398,10 @@ async function exportClip() {
   els.exportCancelBtn.hidden = false;
   els.exportProgress.hidden = false;
   els.exportBar.style.width = "0%";
+  // Folder permission has to be settled now, while the click still
+  // counts — by the end of a real-time recording it is far too late to
+  // ask. Refused or unavailable simply means a browser download.
+  if (folderState.saveHandle) await ensureSaveFolderPermission(true);
   var fps = state.fps || 30;
   // Chosen width is a cap, never an upscale; H.264 wants even dimensions.
   function even(n) { return Math.max(2, Math.round(n / 2) * 2); }
@@ -1989,7 +2462,7 @@ async function exportClip() {
   }
   var chunks = [];
   recorder.addEventListener("dataavailable", function (e) { if (e.data && e.data.size) chunks.push(e.data); });
-  recorder.addEventListener("stop", function () {
+  recorder.addEventListener("stop", async function () {
     pauseAll();
     if (state.exportCancelled) { finishExport("저장을 취소했습니다."); return; }
     var type = recorder.mimeType || mime || "video/mp4";
@@ -1998,15 +2471,29 @@ async function exportClip() {
     var url = URL.createObjectURL(blob);
     var name = seg.stamp + "-" + state.channel + "_" + fmtClock(r.start).replace(":", "-") +
                "_" + fmtClock(r.end).replace(":", "-") + "_info." + ext;
+    var saved = null;
+    if (folderState.saveHandle) {
+      els.exportMsg.textContent = "지정 폴더에 저장하는 중…";
+      saved = await writeBlobToSaveFolder(blob, "편집본", name);
+    }
     els.exportMsg.innerHTML =
-      '<a href="' + url + '" download="' + esc(name) + '">' + esc(name) + " 저장</a> · " +
+      (saved
+        ? "<b>" + esc(saved.folder) + " / 편집본 / " + esc(saved.name) + "</b>에 저장했습니다 · "
+        : '<a href="' + url + '" download="' + esc(name) + '">' + esc(name) + " 저장</a> · ") +
       (blob.size / 1048576).toFixed(1) + "MB<br>" +
+      (!saved && folderState.saveHandle
+        ? "지정 폴더에 저장하지 못해 브라우저 다운로드로 저장합니다. " : "") +
       outWidth + "×" + outVideoHeight + " 영상 아래에 녹화 날짜시간·GPS 좌표·속도·기어·조향각 등 차량 정보가 함께 새겨져 있습니다. " +
       "브라우저가 다시 인코딩한 파일이라 원본보다 화질이 조금 떨어질 수 있고, 끊겨 보이면 저장 해상도를 1920px나 1280px로 낮춰 다시 저장해 보세요. " +
-      "번호판 판독이 목적이면 캡쳐 PNG나 원본 파일을 함께 보관하세요.";
+      "번호판 판독이 목적이면 캡쳐 PNG나 원본 파일을 함께 보관하세요." +
+      (saved
+        ? '<br><a href="' + url + '" download="' + esc(saved.name) + '">다운로드도 하기</a>'
+        : "");
     finishExport(null, true);
-    var a = els.exportMsg.querySelector("a");
-    if (a) a.click();
+    if (!saved) {
+      var a = els.exportMsg.querySelector("a");
+      if (a) a.click();
+    }
   });
 
   var stopped = false, frameCallbackId = null, watchTimer = null, lastProgress = 0;
@@ -2149,6 +2636,13 @@ els.fileInput.addEventListener("change", function () {
 document.addEventListener("drop", function (e) {
   if (e.dataTransfer && e.dataTransfer.files.length) loadFiles(e.dataTransfer.files);
 });
+els.openFolderBtn.addEventListener("click", pickOpenFolder);
+els.reopenFolderBtn.addEventListener("click", reopenFolder);
+els.clearOpenFolderBtn.addEventListener("click", clearOpenFolder);
+els.saveFolderBtn.addEventListener("click", pickSaveFolder);
+els.savePermissionBtn.addEventListener("click", grantSaveFolder);
+els.clearSaveFolderBtn.addEventListener("click", clearSaveFolder);
+initFolders();
 
 els.playBtn.addEventListener("click", togglePlay);
 /* Taps on the picture are handled by the zoom gestures above (single tap
