@@ -1,0 +1,2072 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>테슬라 블랙박스 웹 뷰어</title>
+<style>
+  :root{
+    --bg:#0c0c0f;
+    --panel:#16161b;
+    --panel-2:#1d1d24;
+    --line:#26262f;
+    --text:#f4f4f7;
+    --muted:#9b9ba7;
+    --faint:#6b6b78;
+    --red:#e82127;
+    --green:#35d07f;
+    --green-dim:#173d29;
+    --yellow:#f2d50f;
+    --blue:#3e8ef7;
+    --radius:16px;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{background:var(--bg)}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
+    font-size:16px;line-height:1.5;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+  button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  [hidden]{display:none!important}
+  main{max-width:1080px;margin:0 auto;padding:14px 14px 40px}
+
+  /* ---------- empty state ---------- */
+  .dropzone{
+    margin-top:10px;border:1.5px dashed #33333f;border-radius:22px;
+    background:linear-gradient(180deg,#14141a,#101015);
+    padding:52px 24px 44px;text-align:center;transition:border-color .15s,background .15s;
+  }
+  .dropzone.drag{border-color:var(--red);background:#1a1216}
+  .dz-cam{
+    width:76px;height:76px;margin:0 auto 20px;border-radius:50%;
+    background:#000;border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .dz-cam .lens{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#4a5a75 0,#1b2333 42%,#05070c 72%);box-shadow:inset 0 0 0 3px #23232c}
+  .dz-cam{position:relative}
+  .dz-cam .dot{position:absolute;top:13px;right:15px;width:9px;height:9px;border-radius:50%;background:var(--red)}
+  .dropzone h1{font-size:23px;line-height:1.3;margin:0 0 10px;font-weight:700;letter-spacing:-.02em}
+  .dropzone p{margin:0 auto 26px;color:var(--muted);max-width:430px;font-size:15px}
+  .dropzone p code{font-family:var(--mono);font-size:13px;color:#c9c9d4;background:var(--panel-2);padding:1px 6px;border-radius:6px;white-space:nowrap}
+  .btn-primary{
+    display:inline-flex;align-items:center;gap:9px;background:var(--red);color:#fff;
+    font-weight:700;font-size:16px;padding:0 26px;min-height:52px;border-radius:14px;
+  }
+  .btn-primary:active{background:#c4161c}
+  .dz-sub{margin-top:16px;font-size:13px;color:var(--faint)}
+  .spec-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:30px}
+  .spec-row span{font-size:13px;color:var(--muted);border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:999px}
+  .spec-row b{color:var(--text);font-weight:600}
+
+  .help{margin-top:26px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px}
+  .help h2{font-size:16px;margin:0 0 14px}
+  .help ol{margin:0;padding:0;list-style:none;counter-reset:step}
+  .help li{counter-increment:step;display:flex;gap:13px;padding:9px 0;color:#cfcfd9;font-size:14.5px}
+  .help li+li{border-top:1px solid #1f1f27}
+  .help li::before{
+    content:counter(step);flex:0 0 24px;width:24px;height:24px;border-radius:50%;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--muted);
+    font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;
+  }
+  .help code{font-family:var(--mono);font-size:12.5px;color:#c9c9d4;background:var(--panel-2);padding:1px 5px;border-radius:5px}
+  .help .note{margin:14px 0 0;font-size:13px;color:var(--faint)}
+  details.help summary{cursor:pointer;font-weight:700;font-size:15px;min-height:32px;display:flex;align-items:center}
+  details.help[open] summary{margin-bottom:8px}
+
+  /* ---------- viewer top bar ---------- */
+  .topbar{display:flex;align-items:center;gap:10px;padding:2px 2px 12px}
+  .topbar .seg-title{flex:1;min-width:0}
+  .seg-title .when{font-family:var(--mono);font-size:16.5px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .seg-title .what{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .btn-ghost{
+    display:inline-flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:0 14px;font-size:14px;font-weight:600;color:#d8d8e0;min-height:44px;
+  }
+  .btn-ghost:active{background:var(--panel-2)}
+  .btn-ghost:disabled{opacity:.38;cursor:default}
+  .btn-ghost[aria-pressed=true]{background:var(--green-dim);border-color:#245c3c;color:var(--green)}
+  .icon-btn{width:44px;padding:0;justify-content:center;flex:0 0 44px}
+
+  /* ---------- stage ---------- */
+  .stage{
+    position:relative;background:#000;border-radius:14px 14px 0 0;overflow:hidden;
+    aspect-ratio:4/3;max-height:74vh;margin:0 auto;width:100%;
+  }
+  .stage.quad{aspect-ratio:4/3}
+  .videos{position:absolute;inset:0}
+  .stage.quad .videos{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;background:#1c1c22}
+  .cell{position:relative;background:#000;width:100%;height:100%}
+  .stage:not(.quad) .cell{position:absolute;inset:0}
+  .cell video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+  .cell .cell-label{
+    position:absolute;left:10px;bottom:10px;font-size:12px;font-weight:700;letter-spacing:.04em;
+    background:rgba(0,0,0,.66);color:#fff;padding:3px 9px;border-radius:7px;display:none;pointer-events:none;
+  }
+  .stage.quad .cell .cell-label{display:block}
+  .cell.missing{display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:13px;background:#0a0a0d}
+  .timestamp{
+    position:absolute;top:0;left:0;z-index:5;pointer-events:none;
+    font-family:var(--mono);font-weight:700;color:var(--yellow);
+    font-size:clamp(13px,3.4vw,20px);letter-spacing:.02em;
+    background:rgba(0,0,0,.82);padding:5px 12px 6px;border-bottom-right-radius:8px;
+    font-variant-numeric:tabular-nums;
+  }
+  .chan-badge{
+    position:absolute;top:10px;right:10px;z-index:5;pointer-events:none;
+    font-size:12.5px;font-weight:700;background:rgba(0,0,0,.66);color:#fff;
+    padding:4px 11px;border-radius:999px;
+  }
+  .stage.quad .chan-badge{display:none}
+  .big-play{
+    position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.18);width:100%;
+  }
+  .big-play .disc{
+    width:74px;height:74px;border-radius:50%;background:rgba(10,10,14,.72);
+    border:1px solid rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;
+    backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  }
+
+  /* ---------- dashboard (Tesla app style) ---------- */
+  .dash{
+    background:#000;border:1px solid #1b1b21;border-top:0;
+    border-radius:0 0 14px 14px;margin:0 auto;padding:20px 20px 18px;
+    display:flex;justify-content:space-between;gap:18px;width:100%;
+  }
+  .stage-wrap{border-radius:14px}
+  .dash-left{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;padding:6px 0 2px}
+  .blinkers{display:flex;gap:22px;align-items:center}
+  .blinkers svg{color:#2c2c34;transition:color .08s}
+  .blinkers svg.on{color:var(--green)}
+  .readouts{font-size:12.5px;color:var(--faint);line-height:1.75;font-variant-numeric:tabular-nums}
+  .readouts b{color:#b9b9c4;font-weight:600}
+  .readouts .gps{font-family:var(--mono);font-size:11px;letter-spacing:-.02em;white-space:nowrap}
+  .dash-right{flex:0 0 auto;width:min(348px,68%)}
+  .speed-row{display:flex;align-items:center;justify-content:flex-end;gap:14px}
+  .speed{display:flex;align-items:baseline;gap:7px}
+  .speed .num{font-size:62px;line-height:1;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;min-width:1.6ch;text-align:right}
+  .speed .unit{color:var(--muted);font-size:15px}
+  .badges{display:flex;flex-direction:column;gap:5px}
+  .badge{
+    font-size:12px;font-weight:800;letter-spacing:.06em;text-align:center;
+    background:#26262e;color:#8e8e9a;border-radius:7px;padding:3px 0;width:46px;line-height:1.35;
+  }
+  .badge.on{background:var(--green);color:#04150b}
+  .gear{
+    width:54px;height:54px;flex:0 0 54px;border-radius:50%;border:2.5px solid var(--green);
+    color:var(--green);font-size:25px;font-weight:700;display:flex;align-items:center;justify-content:center;
+  }
+  .gear.none{border-color:#33333e;color:#55555f}
+  .gear.reverse{border-color:var(--yellow);color:var(--yellow)}
+  .dash-rule{height:1px;background:#23232b;margin:15px 0 13px}
+  .pedal-row{display:flex;align-items:center;gap:16px}
+  .wheel{flex:0 0 42px;width:42px;height:42px;color:var(--red)}
+  .wheel.ap{color:var(--green)}
+  .wheel svg{width:100%;height:100%;display:block;will-change:transform}
+  .pedals{flex:1;display:flex;flex-direction:column;gap:7px}
+  .pedal{display:flex;align-items:center;gap:11px;font-size:13px}
+  .pedal .k{color:var(--muted);font-weight:600;letter-spacing:.05em;width:34px;font-size:12.5px}
+  .acc-track{flex:1;height:6px;border-radius:3px;background:#26262e;overflow:hidden}
+  .acc-fill{height:100%;width:0%;background:var(--green);border-radius:3px}
+  .brk{font-weight:800;letter-spacing:.05em;color:#8e8e9a;font-size:13px}
+  .brk.on{color:var(--red)}
+  .ap-state{font-size:12px;color:var(--faint);text-align:right;margin-top:9px;min-height:17px}
+  .ap-state b{color:var(--green);font-weight:700}
+  .dash-msg{font-size:12.5px;color:var(--faint);margin-top:9px;text-align:right}
+  .dash-msg:empty{display:none}
+
+  /* ---------- timeline ---------- */
+  .timeline{padding:18px 2px 2px}
+  .slider-wrap{position:relative;height:36px;display:flex;align-items:center}
+  .track-base{position:absolute;left:0;right:0;top:50%;height:6px;transform:translateY(-50%);background:#2a2a33;border-radius:3px}
+  .track-trim{position:absolute;top:50%;height:6px;transform:translateY(-50%);background:rgba(232,33,39,.55);border-radius:3px;display:none}
+  .track-played{position:absolute;left:0;top:50%;height:6px;transform:translateY(-50%);background:#e8e8ee;border-radius:3px;width:0}
+  .trim-flag{position:absolute;top:2px;width:3px;height:32px;background:var(--red);border-radius:2px;display:none;transform:translateX(-50%)}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;position:relative;z-index:3;width:100%;height:36px;
+    background:transparent;margin:0;padding:0;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{background:transparent;height:36px}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;
+    border:0;box-shadow:0 1px 6px rgba(0,0,0,.55);margin-top:7px;
+  }
+  input[type=range]::-moz-range-track{background:transparent}
+  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 6px rgba(0,0,0,.55)}
+  .time-row{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding:0 1px}
+  .time-row .cur{color:var(--text);font-weight:600}
+  .time-row .frame{color:var(--faint);font-size:12px}
+
+  /* ---------- transport ---------- */
+  .transport{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 0 4px}
+  .t-btn{
+    width:52px;height:52px;flex:0 0 52px;border-radius:50%;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;color:#dcdce4;position:relative;
+  }
+  .t-btn:active{background:var(--panel-2)}
+  .t-btn .cap{font-size:9.5px;font-weight:700;color:var(--muted);margin-top:-3px;letter-spacing:.02em}
+  .play-btn{
+    width:68px;height:68px;flex:0 0 68px;border-radius:50%;background:#f4f4f7;color:#0c0c0f;
+    display:flex;align-items:center;justify-content:center;margin:0 6px;
+  }
+  .play-btn:active{background:#d9d9e1}
+  .transport .spacer{flex:1}
+  .rate-row{display:flex;align-items:center;gap:8px;padding:10px 2px 2px;flex-wrap:wrap}
+  .rate-row .lbl{font-size:12.5px;color:var(--faint);font-weight:600}
+  .seg-ctl{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+  .seg-ctl button{min-height:38px;padding:0 13px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+  .seg-ctl button[aria-pressed=true]{background:#33333e;color:#fff}
+  .rate-row .right{margin-left:auto;display:flex;gap:8px}
+
+  /* ---------- channels ---------- */
+  .channels{display:flex;gap:8px;padding:14px 0 2px;flex-wrap:wrap}
+  .chan-btn{
+    flex:1 1 0;min-width:68px;min-height:52px;border-radius:13px;background:var(--panel);
+    border:1px solid var(--line);font-weight:700;font-size:15px;color:var(--muted);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.25;padding:5px 2px;
+  }
+  .chan-btn small{font-size:10.5px;font-weight:600;color:var(--faint);font-family:var(--mono);letter-spacing:-.02em}
+  .chan-btn[aria-pressed=true]{background:#f4f4f7;color:#0c0c0f;border-color:#f4f4f7}
+  .chan-btn[aria-pressed=true] small{color:#5a5a66}
+  .chan-btn.quad-btn{flex:0 0 64px}
+  .chan-btn.quad-btn[aria-pressed=true]{background:var(--green-dim);color:var(--green);border-color:#245c3c}
+
+  /* ---------- panels ---------- */
+  .panels{display:grid;grid-template-columns:1fr;gap:14px;margin-top:18px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .panel h2{font-size:15px;margin:0 0 4px}
+  .panel .desc{font-size:13px;color:var(--muted);margin:0 0 14px}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;
+    padding:0 16px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);
+    font-weight:700;font-size:14.5px;color:var(--text);
+  }
+  .btn:active{background:#26262f}
+  .btn:disabled{opacity:.4;cursor:default}
+  .btn.red{background:var(--red);border-color:var(--red);color:#fff}
+  .btn[aria-pressed=true]{background:var(--green-dim);border-color:#245c3c;color:var(--green)}
+  .btn .t{font-family:var(--mono);font-size:12.5px;color:var(--muted);font-weight:600}
+  .btn.set{border-color:rgba(232,33,39,.6)}
+  .btn.set .t{color:#ff7a7e}
+  .trim-info{font-size:13.5px;color:var(--muted);margin:13px 0 0;font-variant-numeric:tabular-nums}
+  .trim-info b{color:var(--text)}
+  .export-msg{font-size:13px;color:var(--muted);margin-top:12px;line-height:1.65}
+  .export-msg:empty{display:none}
+  .export-msg a{color:var(--blue);font-weight:700}
+  .progress{height:8px;background:#26262e;border-radius:4px;overflow:hidden;margin-top:14px}
+  .progress i{display:block;height:100%;width:0%;background:var(--red);border-radius:4px;transition:width .2s}
+  .export-options{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .export-options .lbl{font-size:12.5px;color:var(--faint);font-weight:600}
+  .export-hint{font-size:12.5px;color:var(--faint);line-height:1.65;margin:10px 0 0}
+
+  .seg-list{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto}
+  .seg-item{
+    display:flex;align-items:center;gap:12px;text-align:left;width:100%;
+    background:var(--panel-2);border:1px solid transparent;border-radius:12px;padding:10px 14px;min-height:56px;
+  }
+  .seg-item[aria-current=true]{border-color:rgba(232,33,39,.65);background:#221418}
+  .seg-item .clock{font-family:var(--mono);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+  .seg-item .date{font-size:11.5px;color:var(--faint)}
+  .seg-item .chans{margin-left:auto;display:flex;gap:4px}
+  .seg-item .chans span{font-size:10.5px;font-weight:700;color:var(--muted);background:#2a2a33;border-radius:6px;padding:2px 7px}
+  .seg-item .playing-dot{width:8px;height:8px;border-radius:50%;background:var(--red);flex:0 0 8px;visibility:hidden}
+  .seg-item[aria-current=true] .playing-dot{visibility:visible}
+
+  .captures{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .captures:empty{display:none}
+  .cap-item{width:132px}
+  .cap-item img{width:132px;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block;background:#000}
+  .cap-item a{display:block;font-size:12px;color:var(--blue);font-weight:700;text-decoration:none;padding:7px 2px 2px;min-height:32px}
+  .cap-item .cap-t{font-family:var(--mono);font-size:11px;color:var(--faint);padding:0 2px}
+
+  .meta-line{font-size:12.5px;color:var(--faint);margin-top:16px;line-height:1.8;word-break:break-all}
+  .meta-line b{color:var(--muted);font-weight:600}
+  .meta-line .mono{font-family:var(--mono);font-size:11.5px}
+
+  .toast{
+    position:fixed;left:50%;transform:translate(-50%,16px);z-index:50;
+    bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:#26262f;color:#fff;font-size:14px;font-weight:600;padding:12px 18px;border-radius:13px;
+    box-shadow:0 8px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+    max-width:min(92vw,440px);text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media (min-width:820px){
+    main{padding:20px 20px 48px}
+    .panels{grid-template-columns:1.15fr .85fr;align-items:start}
+    .panels.single{grid-template-columns:1fr}
+    .speed .num{font-size:72px}
+    .dash{padding:24px 28px 22px}
+    .dropzone{padding:72px 24px 60px}
+    .dropzone h1{font-size:27px}
+  }
+  @media (max-width:420px){
+    .speed .num{font-size:52px}
+    .gear{width:48px;height:48px;flex-basis:48px;font-size:22px}
+    .dash{padding:18px 15px 15px;gap:10px}
+    .readouts .gps{white-space:normal;font-size:10.5px;line-height:1.55}
+    .t-btn{width:48px;flex-basis:48px}
+    .transport{gap:2px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- ======== 빈 화면 / 파일 선택 ======== -->
+  <section id="emptyView">
+    <div class="dropzone" id="dropzone">
+      <div class="dz-cam" aria-hidden="true"><div class="lens"></div><div class="dot"></div></div>
+      <h1>블랙박스 영상을 선택하세요</h1>
+      <p>테슬라 USB의 <code>TeslaCam</code> 폴더에서 같은 시간대의 전·후·좌·우 파일을 한 번에 선택하면, 채널을 바꿔가며 차량 정보와 함께 재생합니다. 여러 시간대를 골라도 구간별로 정리돼요.</p>
+      <button class="btn-primary" id="pickBtn" type="button">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        영상 파일 선택
+      </button>
+      <div class="dz-sub">PC에서는 파일을 이 화면에 끌어다 놓아도 됩니다</div>
+      <div class="spec-row">
+        <span><b>원본 해상도</b> 그대로</span>
+        <span><b>원본 프레임</b> 그대로</span>
+        <span>속도 · 기어 · 조향각 표시</span>
+        <span>프레임 캡쳐 PNG</span>
+      </div>
+    </div>
+
+    <div class="help">
+      <h2>아이폰에서 쓰는 법</h2>
+      <ol>
+        <li><span>테슬라 USB를 아이폰에 연결합니다. (USB-C 또는 Lightning 어댑터)</span></li>
+        <li><span>위 <b>영상 파일 선택</b>을 누르면 파일 앱이 열립니다. 왼쪽에서 USB를 고르고 <code>TeslaCam</code> → <code>SavedClips</code>나 <code>RecentClips</code>로 들어갑니다.</span></li>
+        <li><span>오른쪽 위 <b>선택</b>을 눌러 같은 시간대의 <code>-front</code> <code>-back</code> <code>-left_repeater</code> <code>-right_repeater</code> 파일을 모두 고른 뒤 엽니다. 앞뒤 시간대까지 함께 고르면 구간 목록에서 이어 볼 수 있어요.</span></li>
+        <li><span>자주 쓴다면 Safari 공유 버튼 → <b>홈 화면에 추가</b>를 해 두세요. 앱처럼 바로 열립니다.</span></li>
+      </ol>
+      <p class="note">속도·기어 같은 차량 정보는 펌웨어 2025.44.25 이상, HW3 이상 차량에서 녹화된 영상에 들어 있습니다. 그보다 오래된 영상은 영상만 재생됩니다.</p>
+    </div>
+  </section>
+
+  <!-- ======== 뷰어 ======== -->
+  <section id="viewer" hidden>
+    <div class="topbar">
+      <button class="btn-ghost icon-btn" id="prevSegBtn" type="button" aria-label="이전 구간">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="seg-title">
+        <div class="when" id="segWhen">—</div>
+        <div class="what" id="segWhat">—</div>
+      </div>
+      <button class="btn-ghost icon-btn" id="nextSegBtn" type="button" aria-label="다음 구간">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <button class="btn-ghost" id="repickBtn" type="button">파일 바꾸기</button>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <div class="videos" id="videos"></div>
+        <div class="timestamp" id="timestamp">---- -- -- --:--:--</div>
+        <div class="chan-badge" id="chanBadge">전방</div>
+        <button class="big-play" id="bigPlay" type="button" aria-label="재생">
+          <span class="disc">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.5-6.86a1.03 1.03 0 0 0 0-1.76L9.56 4.26A1.03 1.03 0 0 0 8 5.14z"/></svg>
+          </span>
+        </button>
+      </div>
+
+      <div class="dash" id="dash">
+        <div class="dash-left">
+          <div class="blinkers" aria-hidden="true">
+            <svg id="blinkL" width="30" height="22" viewBox="0 0 30 22" fill="currentColor"><path d="M12 1 1 11l11 10v-6h17V7H12z"/></svg>
+            <svg id="blinkR" width="30" height="22" viewBox="0 0 30 22" fill="currentColor"><path d="M18 1l11 10-11 10v-6H1V7h17z"/></svg>
+          </div>
+          <div class="readouts">
+            <div>조향각 <b id="roSteer">—</b></div>
+            <div id="roHeadingWrap">방향 <b id="roHeading">—</b></div>
+            <div class="gps" id="roGps"></div>
+          </div>
+        </div>
+
+        <div class="dash-right">
+          <div class="speed-row">
+            <div class="speed"><span class="num" id="speedNum">--</span><span class="unit">km/h</span></div>
+            <div class="badges">
+              <span class="badge" id="badgeAP">AP</span>
+              <span class="badge" id="badgeFSD">FSD</span>
+            </div>
+            <div class="gear none" id="gearCircle">–</div>
+          </div>
+          <div class="dash-rule"></div>
+          <div class="pedal-row">
+            <div class="wheel" id="wheel" aria-hidden="true">
+              <svg id="wheelSvg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4">
+                <circle cx="24" cy="24" r="19"/>
+                <circle cx="24" cy="24" r="5.5" fill="currentColor" stroke="none"/>
+                <path d="M5.6 20.5h13M29.4 20.5h13M24 29.5V42" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="pedals">
+              <div class="pedal"><span class="k">ACC</span><div class="acc-track"><div class="acc-fill" id="accFill"></div></div></div>
+              <div class="pedal"><span class="k">BRK</span><span class="brk" id="brkState">OFF</span></div>
+            </div>
+          </div>
+          <div class="ap-state" id="apState"></div>
+          <div class="dash-msg" id="dashMsg"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="timeline">
+      <div class="slider-wrap">
+        <div class="track-base"></div>
+        <div class="track-trim" id="trackTrim"></div>
+        <div class="track-played" id="trackPlayed"></div>
+        <div class="trim-flag" id="flagStart"></div>
+        <div class="trim-flag" id="flagEnd"></div>
+        <input type="range" id="seek" min="0" max="60" step="0.01" value="0" aria-label="재생 위치" />
+      </div>
+      <div class="time-row">
+        <span><span class="cur" id="timeCur">00:00</span> / <span id="timeDur">00:00</span></span>
+        <span class="frame" id="frameInfo"></span>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button class="t-btn" id="back10" type="button" aria-label="10초 뒤로">
+        <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.5A8.5 8.5 0 1 1 3.6 14"/><path d="M3.5 4.5v5h5"/></svg>
+        <span class="cap">10초</span>
+      </button>
+      <button class="t-btn" id="framePrev" type="button" aria-label="이전 프레임">
+        <svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.4v14H6zM19 5.6v12.8c0 .75-.82 1.2-1.46.82L9.9 12.8a.95.95 0 0 1 0-1.6l7.64-6.42C18.18 4.4 19 4.85 19 5.6z"/></svg>
+        <span class="cap">1프레임</span>
+      </button>
+      <button class="play-btn" id="playBtn" type="button" aria-label="재생">
+        <svg id="playIcon" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.5-6.86a1.03 1.03 0 0 0 0-1.76L9.56 4.26A1.03 1.03 0 0 0 8 5.14z"/></svg>
+        <svg id="pauseIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><rect x="6" y="4.5" width="4.4" height="15" rx="1.2"/><rect x="13.6" y="4.5" width="4.4" height="15" rx="1.2"/></svg>
+      </button>
+      <button class="t-btn" id="frameNext" type="button" aria-label="다음 프레임">
+        <svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 5H18v14h-2.4zM5 5.6v12.8c0 .75.82 1.2 1.46.82l7.64-6.42a.95.95 0 0 0 0-1.6L6.46 4.78C5.82 4.4 5 4.85 5 5.6z"/></svg>
+        <span class="cap">1프레임</span>
+      </button>
+      <button class="t-btn" id="fwd10" type="button" aria-label="10초 앞으로">
+        <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 9.5A8.5 8.5 0 1 0 20.4 14"/><path d="M20.5 4.5v5h-5"/></svg>
+        <span class="cap">10초</span>
+      </button>
+    </div>
+
+    <div class="rate-row">
+      <span class="lbl">배속</span>
+      <div class="seg-ctl" id="rateCtl" role="group" aria-label="재생 배속"></div>
+      <div class="right">
+        <button class="btn-ghost" id="gpsBtn" type="button" aria-pressed="true">GPS 표시</button>
+        <button class="btn-ghost" id="continuousBtn" type="button" aria-pressed="true">연속 재생</button>
+        <button class="btn-ghost icon-btn" id="fsBtn" type="button" aria-label="전체화면">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="channels" id="channels" role="group" aria-label="카메라 채널"></div>
+
+    <div class="panels" id="panels">
+      <div class="panel" id="editPanel">
+        <h2>구간 편집 · 캡쳐</h2>
+        <p class="desc">필요한 장면까지 재생한 뒤 시작과 끝을 찍어 주세요. 정보 포함 캡쳐와 구간 영상에는 영상 아래에 녹화 날짜시간·GPS 좌표·속도·기어·조향각 등 차량 정보가 함께 새겨집니다. 캡쳐의 영상 부분은 원본 해상도 그대로라 번호판 확인에 그대로 쓸 수 있습니다.</p>
+        <div class="btn-row">
+          <button class="btn" id="trimStartBtn" type="button">여기부터 <span class="t" id="trimStartT"></span></button>
+          <button class="btn" id="trimEndBtn" type="button">여기까지 <span class="t" id="trimEndT"></span></button>
+          <button class="btn" id="trimClearBtn" type="button">초기화</button>
+          <button class="btn" id="trimLoopBtn" type="button" aria-pressed="false">구간 반복</button>
+        </div>
+        <p class="trim-info" id="trimInfo"></p>
+        <div class="export-options">
+          <span class="lbl">영상 저장 해상도</span>
+          <div class="seg-ctl" id="exportResCtl" role="group" aria-label="영상 저장 해상도">
+            <button type="button" data-width="0" aria-pressed="true">원본</button>
+            <button type="button" data-width="1920" aria-pressed="false">1920px</button>
+            <button type="button" data-width="1280" aria-pressed="false">1280px</button>
+          </div>
+        </div>
+        <p class="export-hint">영상 저장은 실시간으로 재생하며 녹화하는 방식이라 선택 구간 길이만큼 시간이 걸립니다. 저장한 영상이 끊기면 1920px나 1280px로 낮춰 다시 저장해 보세요. 해상도 선택은 영상 저장에만 적용되고, 캡쳐는 늘 원본 해상도입니다.</p>
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn red" id="captureBtn" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h2.5l1.8-2.5h7.4L17.5 8H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.6"/></svg>
+            정보 포함 캡쳐
+          </button>
+          <button class="btn" id="captureRawBtn" type="button">원본만 캡쳐</button>
+          <button class="btn" id="exportBtn" type="button">선택 구간 영상 저장</button>
+          <button class="btn" id="exportCancelBtn" type="button" hidden>저장 취소</button>
+        </div>
+        <div class="progress" id="exportProgress" hidden><i id="exportBar"></i></div>
+        <div class="export-msg" id="exportMsg"></div>
+        <div class="captures" id="captures"></div>
+      </div>
+
+      <div class="panel" id="segPanel" hidden>
+        <h2>녹화 구간</h2>
+        <p class="desc" id="segDesc"></p>
+        <div class="seg-list" id="segList"></div>
+      </div>
+    </div>
+
+    <div class="meta-line" id="metaLine"></div>
+
+    <details class="help">
+      <summary>사용 팁</summary>
+      <ol>
+        <li><span>화면은 합치지 않고 한 채널만 크게 보여줍니다. 영상을 <b>원본 해상도·원본 프레임 그대로</b> 재생하니, 일시정지하고 손가락으로 확대하면 번호판을 읽기 좋아요.</span></li>
+        <li><span>번호판이 가장 선명한 순간은 <b>1프레임</b> 버튼으로 앞뒤 프레임을 넘겨보며 찾은 뒤 캡쳐하세요.</span></li>
+        <li><span><b>2×2</b>를 누르면 네 채널을 동시에 볼 수 있습니다. 각 화면이 작아지니 상황 파악용으로만 쓰고, 확인은 단일 채널에서 하세요.</span></li>
+        <li><span>PC 단축키 — 스페이스 재생/일시정지, ←/→ 10초, , 와 . 프레임 이동, 1~4 채널 전환, C 캡쳐, F 전체화면.</span></li>
+      </ol>
+    </details>
+  </section>
+</main>
+
+<input type="file" id="fileInput" accept="video/mp4,.mp4" multiple hidden />
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   MP4 / Tesla SEI parser — no DOM, no libraries.
+   Reads the moov box for fps / sample table, then walks the mdat samples
+   in batches (never the whole file at once) and decodes the H.264 SEI
+   protobuf that Tesla embeds in every frame.
+   ===================================================================== */
+/* PARSER-START */
+function boxTypeAt(view, o) {
+  return String.fromCharCode(view.getUint8(o), view.getUint8(o + 1), view.getUint8(o + 2), view.getUint8(o + 3));
+}
+
+function parseBoxList(view, start, end) {
+  var boxes = [], o = start;
+  while (o + 8 <= end) {
+    var size = view.getUint32(o), type = boxTypeAt(view, o + 4), header = 8;
+    if (size === 1) { if (o + 16 > end) break; size = Number(view.getBigUint64(o + 8)); header = 16; }
+    else if (size === 0) { size = end - o; }
+    if (size < 8 || o + size > end) break;
+    boxes.push({ type: type, offset: o, size: size, header: header });
+    o += size;
+  }
+  return boxes;
+}
+
+function childBoxes(view, box, extra) {
+  return parseBoxList(view, box.offset + box.header + (extra || 0), box.offset + box.size);
+}
+function findBox(boxes, type) {
+  for (var i = 0; i < boxes.length; i++) if (boxes[i].type === type) return boxes[i];
+  return null;
+}
+
+async function readTopLevelBoxes(file) {
+  var boxes = [], offset = 0;
+  while (offset + 8 <= file.size) {
+    var buf = await file.slice(offset, Math.min(offset + 16, file.size)).arrayBuffer();
+    var view = new DataView(buf);
+    var size = view.getUint32(0), type = boxTypeAt(view, 4), header = 8;
+    if (size === 1) { size = Number(view.getBigUint64(8)); header = 16; }
+    else if (size === 0) { size = file.size - offset; }
+    if (size < 8) break;
+    boxes.push({ type: type, offset: offset, size: Math.min(size, file.size - offset), header: header });
+    offset += size;
+  }
+  return boxes;
+}
+
+function parseTrak(view, trak) {
+  var mdia = findBox(childBoxes(view, trak), "mdia");
+  if (!mdia) return null;
+  var mdiaKids = childBoxes(view, mdia);
+  var mdhd = findBox(mdiaKids, "mdhd"), minf = findBox(mdiaKids, "minf");
+  if (!mdhd || !minf) return null;
+  var stbl = findBox(childBoxes(view, minf), "stbl");
+  if (!stbl) return null;
+  var stblKids = childBoxes(view, stbl);
+  var stts = findBox(stblKids, "stts"), stsz = findBox(stblKids, "stsz"), stsd = findBox(stblKids, "stsd");
+  if (!stsz) return null;
+
+  var c = mdhd.offset + mdhd.header, version = view.getUint8(c), timescale, durationUnits;
+  if (version === 1) { timescale = view.getUint32(c + 20); durationUnits = Number(view.getBigUint64(c + 24)); }
+  else { timescale = view.getUint32(c + 12); durationUnits = view.getUint32(c + 16); }
+  if (!timescale) return null;
+
+  // stsz — sample sizes
+  c = stsz.offset + stsz.header;
+  var fixedSize = view.getUint32(c + 4), count = view.getUint32(c + 8), sizes = new Array(count);
+  for (var i = 0; i < count; i++) sizes[i] = fixedSize || view.getUint32(c + 12 + i * 4);
+
+  // stts — sample timing, gives exact fps and per-frame timestamps
+  var sampleTimes = null, fps = null;
+  if (stts) {
+    c = stts.offset + stts.header;
+    var entries = view.getUint32(c + 4), total = 0, units = 0, e, k;
+    sampleTimes = new Float64Array(count);
+    var idx = 0, t = 0;
+    for (e = 0; e < entries; e++) {
+      var n = view.getUint32(c + 8 + e * 8), delta = view.getUint32(c + 12 + e * 8);
+      for (k = 0; k < n && idx < count; k++) { sampleTimes[idx++] = t / timescale; t += delta; }
+      total += n; units += n * delta;
+    }
+    if (units > 0 && total > 0) fps = total / (units / timescale);
+  }
+  if (!fps && durationUnits > 0) fps = count / (durationUnits / timescale);
+
+  // stsd — codec, dimensions, NAL length-prefix size
+  var codec = null, width = 0, height = 0, lengthSize = 4;
+  if (stsd) {
+    var entry = parseBoxList(view, stsd.offset + stsd.header + 8, stsd.offset + stsd.size)[0];
+    if (entry) {
+      codec = entry.type;
+      if (entry.size >= 86) {
+        width = view.getUint16(entry.offset + 32);
+        height = view.getUint16(entry.offset + 34);
+        var cfgKids = parseBoxList(view, entry.offset + 86, entry.offset + entry.size);
+        var avcC = findBox(cfgKids, "avcC");
+        if (avcC) lengthSize = (view.getUint8(avcC.offset + avcC.header + 4) & 3) + 1;
+      }
+    }
+  }
+  return {
+    codec: codec, width: width, height: height, lengthSize: lengthSize,
+    fps: fps, sizes: sizes, sampleTimes: sampleTimes,
+    durationSec: durationUnits / timescale
+  };
+}
+
+function parseMoov(buffer) {
+  var view = new DataView(buffer);
+  var moov = findBox(parseBoxList(view, 0, buffer.byteLength), "moov");
+  if (!moov) return null;
+  var traks = childBoxes(view, moov).filter(function (b) { return b.type === "trak"; });
+  var fallback = null;
+  for (var i = 0; i < traks.length; i++) {
+    var t = null;
+    try { t = parseTrak(view, traks[i]); } catch (e) { t = null; }
+    if (!t) continue;
+    if (t.codec === "avc1" || t.codec === "hvc1" || t.codec === "hev1") return t;
+    if (!fallback) fallback = t;
+  }
+  return fallback;
+}
+
+/* --- protobuf wire format, Tesla SeiMetadata schema --- */
+function decodeSeiProtobuf(bytes) {
+  var pos = 0, out = {}, fields = 0;
+  function varint() {
+    var result = 0, mult = 1, read = 0;
+    while (pos < bytes.length && read < 10) {
+      var b = bytes[pos++];
+      result += (b & 0x7f) * mult; mult *= 128; read++;
+      if (!(b & 0x80)) return result;
+    }
+    return null;
+  }
+  while (pos < bytes.length) {
+    var tag = varint();
+    if (tag === null || tag === 0) return null;
+    var field = Math.floor(tag / 8), wire = tag % 8, value;
+    if (field <= 0 || field > 32) return null;
+    if (wire === 0) { value = varint(); if (value === null) return null; }
+    else if (wire === 1) {
+      if (pos + 8 > bytes.length) return null;
+      value = new DataView(bytes.buffer, bytes.byteOffset + pos, 8).getFloat64(0, true); pos += 8;
+    } else if (wire === 5) {
+      if (pos + 4 > bytes.length) return null;
+      value = new DataView(bytes.buffer, bytes.byteOffset + pos, 4).getFloat32(0, true); pos += 4;
+    } else if (wire === 2) {
+      var len = varint();
+      if (len === null || pos + len > bytes.length) return null;
+      pos += len; continue;
+    } else return null;
+    fields++;
+    switch (field) {
+      case 1: out.version = value; break;
+      case 2: out.gear = value; break;                 // 0 P, 1 D, 2 R, 3 N
+      case 3: out.frameSeqNo = value; break;
+      case 4: out.speedMps = value; break;
+      case 5: out.accelPedal = value; break;
+      case 6: out.steeringDeg = value; break;
+      case 7: out.blinkerLeft = !!value; break;
+      case 8: out.blinkerRight = !!value; break;
+      case 9: out.brake = !!value; break;
+      case 10: out.autopilot = value; break;           // 0 none, 1 FSD, 2 Autosteer, 3 TACC
+      case 11: out.latitude = value; break;
+      case 12: out.longitude = value; break;
+      case 13: out.heading = value; break;
+      case 14: out.accelX = value; break;
+      case 15: out.accelY = value; break;
+      case 16: out.accelZ = value; break;
+    }
+  }
+  if (fields < 3) return null;
+  if (out.gear !== undefined && (out.gear < 0 || out.gear > 3)) return null;
+  if (out.speedMps !== undefined && !(out.speedMps > -1 && out.speedMps < 150)) return null;
+  if (out.steeringDeg !== undefined && !(Math.abs(out.steeringDeg) < 1000)) return null;
+  if (out.speedMps === undefined && out.gear === undefined) return null;
+  return out;
+}
+
+function removeEmulationPrevention(bytes) {
+  var out = new Uint8Array(bytes.length), n = 0;
+  for (var i = 0; i < bytes.length; i++) {
+    if (i >= 2 && bytes[i] === 0x03 && bytes[i - 1] === 0x00 && bytes[i - 2] === 0x00) continue;
+    out[n++] = bytes[i];
+  }
+  return out.subarray(0, n);
+}
+
+/* Tesla SEI: a run of 0x42 marker bytes, then 0x69, then the protobuf
+   payload up to the RBSP trailing byte. Try the documented layout first,
+   then close variants, and keep whichever decodes as a sane SeiMetadata. */
+function seiFromNal(nal, headerLen) {
+  var bytes = removeEmulationPrevention(nal.subarray(headerLen));
+  var i = -1;
+  for (var k = 0; k + 1 < bytes.length; k++) {
+    if (bytes[k] === 0x42 && bytes[k + 1] === 0x42) { i = k; break; }
+  }
+  if (i < 0) return null;
+  var j = i;
+  while (j < bytes.length && bytes[j] === 0x42) j++;
+  var starts = [];
+  if (bytes[j] === 0x69) starts.push(j + 1);
+  starts.push(j);
+  var ends = [bytes.length - 1, bytes.length];
+  for (var s = 0; s < starts.length; s++) {
+    for (var e = 0; e < ends.length; e++) {
+      if (ends[e] <= starts[s]) continue;
+      var decoded = decodeSeiProtobuf(bytes.subarray(starts[s], ends[e]));
+      if (decoded) return decoded;
+    }
+  }
+  return null;
+}
+
+function seiFromSample(sample, lengthSize, codec) {
+  var hevc = codec === "hvc1" || codec === "hev1";
+  var p = 0;
+  while (p + lengthSize <= sample.length) {
+    var len = 0;
+    for (var i = 0; i < lengthSize; i++) len = len * 256 + sample[p + i];
+    p += lengthSize;
+    if (len <= 0 || p + len > sample.length) break;
+    var nal = sample.subarray(p, p + len);
+    var isSei = hevc ? (((nal[0] >> 1) & 0x3f) === 39) : ((nal[0] & 0x1f) === 6);
+    if (isSei) {
+      var sei = seiFromNal(nal, hevc ? 2 : 1);
+      if (sei) return sei;
+    }
+    p += len;
+  }
+  return null;
+}
+
+/* Parse one TeslaCam MP4: metadata + per-frame vehicle data.
+   mdat is read in ~16 MB batches of samples so a big clip never sits
+   in memory whole. */
+async function parseTeslaMp4(file, onProgress) {
+  var top = await readTopLevelBoxes(file);
+  var moovBox = findBox(top, "moov");
+  var mdats = top.filter(function (b) { return b.type === "mdat"; });
+  var mdat = mdats.sort(function (a, b) { return b.size - a.size; })[0] || null;
+  var meta = null;
+  if (moovBox) {
+    var moovBuf = await file.slice(moovBox.offset, moovBox.offset + moovBox.size).arrayBuffer();
+    meta = parseMoov(moovBuf);
+  }
+  var result = {
+    fps: meta ? meta.fps : null,
+    width: meta ? meta.width : 0,
+    height: meta ? meta.height : 0,
+    codec: meta ? meta.codec : null,
+    sampleCount: meta ? meta.sizes.length : 0,
+    sei: []
+  };
+  if (!mdat || !meta) return result;
+
+  var dataStart = mdat.offset + mdat.header;
+  var dataSize = mdat.size - mdat.header;
+  var sizes = meta.sizes, sum = 0, i;
+  for (i = 0; i < sizes.length; i++) sum += sizes[i];
+  var fps = meta.fps || 30;
+
+  function timeOf(idx) {
+    return meta.sampleTimes && idx < meta.sampleTimes.length ? meta.sampleTimes[idx] : idx / fps;
+  }
+
+  if (sizes.length && Math.abs(sum - dataSize) <= 1024) {
+    // Single video track: samples sit back to back in mdat, in order.
+    var offsets = new Float64Array(sizes.length), acc = 0;
+    for (i = 0; i < sizes.length; i++) { offsets[i] = acc; acc += sizes[i]; }
+    var BATCH = 16 * 1024 * 1024;
+    i = 0;
+    while (i < sizes.length) {
+      var j = i, bytes = 0;
+      while (j < sizes.length && (bytes === 0 || bytes + sizes[j] <= BATCH)) { bytes += sizes[j]; j++; }
+      var buf = await file.slice(dataStart + offsets[i], dataStart + offsets[i] + bytes).arrayBuffer();
+      var u8 = new Uint8Array(buf), p = 0;
+      for (var k = i; k < j; k++) {
+        var sei = seiFromSample(u8.subarray(p, p + sizes[k]), meta.lengthSize, meta.codec);
+        p += sizes[k];
+        if (sei) { sei.t = timeOf(k); result.sei.push(sei); }
+      }
+      i = j;
+      if (onProgress) onProgress(i / sizes.length);
+    }
+  } else if (dataSize <= 512 * 1024 * 1024) {
+    // Sample table does not line up with mdat — walk NAL units directly.
+    var buf2 = await file.slice(dataStart, dataStart + dataSize).arrayBuffer();
+    var all = new Uint8Array(buf2), pos = 0, frame = 0, hevc = meta.codec === "hvc1" || meta.codec === "hev1";
+    while (pos + meta.lengthSize <= all.length) {
+      var len = 0;
+      for (var q = 0; q < meta.lengthSize; q++) len = len * 256 + all[pos + q];
+      pos += meta.lengthSize;
+      if (len <= 0 || pos + len > all.length) break;
+      var nal = all.subarray(pos, pos + len);
+      var type = hevc ? ((nal[0] >> 1) & 0x3f) : (nal[0] & 0x1f);
+      if (hevc ? type === 39 : type === 6) {
+        var s2 = seiFromNal(nal, hevc ? 2 : 1);
+        if (s2) { s2.t = frame / fps; result.sei.push(s2); }
+      }
+      if (hevc ? (type <= 21) : (type === 1 || type === 5)) frame++;
+      pos += len;
+    }
+  }
+  result.sei.sort(function (a, b) { return a.t - b.t; });
+  return result;
+}
+/* PARSER-END */
+
+/* =====================================================================
+   Viewer
+   ===================================================================== */
+var CHANNELS = [
+  { id: "front", label: "전방", short: "전" },
+  { id: "back", label: "후방", short: "후" },
+  { id: "left_repeater", label: "좌측", short: "좌" },
+  { id: "right_repeater", label: "우측", short: "우" },
+  { id: "left_pillar", label: "좌측 필러", short: "좌필러" },
+  { id: "right_pillar", label: "우측 필러", short: "우필러" }
+];
+var QUAD_ORDER = ["front", "back", "left_repeater", "right_repeater"];
+var RATES = [0.25, 0.5, 1, 2, 4];
+var NAME_RE = /(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})-(front|back|left_repeater|right_repeater|left_pillar|right_pillar|left|right)\.mp4$/i;
+
+var state = {
+  segments: [],
+  segIndex: 0,
+  channel: "front",
+  quad: false,
+  rate: 1,
+  continuous: true,
+  videos: {},        // channel id -> <video>
+  cells: {},
+  fps: null,
+  sampleCount: 0,
+  sei: [],
+  seiState: "none",  // none | loading | ready | missing | error
+  trimStart: null,
+  trimEnd: null,
+  trimLoop: false,
+  scrubbing: false,
+  exporting: false,
+  exportCancelled: false,
+  exportWidth: 0,    // 0 = original width, otherwise a cap (never upscales)
+  showGps: true,
+  loadToken: 0
+};
+
+function $(id) { return document.getElementById(id); }
+var els = {};
+["emptyView","viewer","dropzone","fileInput","stage","videos","timestamp","chanBadge","bigPlay",
+ "segWhen","segWhat","prevSegBtn","nextSegBtn","speedNum","badgeAP","badgeFSD","gearCircle",
+ "wheel","wheelSvg","accFill","brkState","apState","dashMsg","blinkL","blinkR","roSteer","roHeading","roGps",
+ "seek","trackTrim","trackPlayed","flagStart","flagEnd","timeCur","timeDur","frameInfo",
+ "playBtn","playIcon","pauseIcon","rateCtl","continuousBtn","channels","panels","segPanel","segList","segDesc",
+ "trimStartBtn","trimEndBtn","trimStartT","trimEndT","trimInfo","trimLoopBtn","exportBtn","exportCancelBtn",
+ "exportProgress","exportBar","exportMsg","captures","metaLine","toast"
+].forEach(function (id) { els[id] = $(id); });
+
+var toastTimer = null;
+function toast(msg) {
+  els.toast.textContent = msg;
+  els.toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { els.toast.classList.remove("show"); }, 2600);
+}
+
+function pad(n) { return String(n).padStart(2, "0"); }
+function fmtClock(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return pad(m) + ":" + pad(s);
+}
+function fmtClockMs(sec) {
+  var base = fmtClock(sec);
+  return base + "." + String(Math.floor((sec % 1) * 10));
+}
+function fmtDateTime(d) {
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "  " +
+         pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+function chanLabel(id) {
+  var c = CHANNELS.filter(function (x) { return x.id === id; })[0];
+  return c ? c.label : id;
+}
+function fmtFps(fps) {
+  if (!fps) return null;
+  var r = Math.round(fps);
+  return Math.abs(fps - r) < 0.15 ? String(r) : fps.toFixed(2).replace(/0$/, "");
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+/* ---------- file grouping ---------- */
+function groupFiles(files) {
+  var map = {}, order = [];
+  Array.prototype.forEach.call(files, function (file) {
+    if (!/\.mp4$/i.test(file.name)) return;
+    var m = file.name.match(NAME_RE);
+    if (m) {
+      var chan = m[7].toLowerCase();
+      if (chan === "left") chan = "left_repeater";
+      if (chan === "right") chan = "right_repeater";
+      var key = m[1] + m[2] + m[3] + m[4] + m[5] + m[6];
+      if (!map[key]) {
+        map[key] = {
+          key: key,
+          base: new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]),
+          stamp: m[1] + "-" + m[2] + "-" + m[3] + "_" + m[4] + "-" + m[5] + "-" + m[6],
+          files: {}, urls: {}, parsed: null, parsePromise: null
+        };
+        order.push(key);
+      }
+      map[key].files[chan] = file;
+    } else {
+      var k2 = "file:" + file.name + ":" + file.size;
+      if (!map[k2]) {
+        map[k2] = {
+          key: k2, base: new Date(file.lastModified || Date.now()),
+          stamp: file.name.replace(/\.mp4$/i, ""), loose: true,
+          files: {}, urls: {}, parsed: null, parsePromise: null
+        };
+        order.push(k2);
+      }
+      map[k2].files.front = file;
+    }
+  });
+  return order.map(function (k) { return map[k]; })
+    .sort(function (a, b) { return a.base - b.base; });
+}
+
+function presentChannels(seg) {
+  return CHANNELS.map(function (c) { return c.id; }).filter(function (id) { return seg.files[id]; });
+}
+function currentSeg() { return state.segments[state.segIndex]; }
+function activeVideo() { return state.videos[state.channel] || null; }
+
+/* ---------- segment loading ---------- */
+function loadFiles(files) {
+  var segments = groupFiles(files);
+  if (!segments.length) { toast("MP4 파일을 찾지 못했어요. 테슬라 블랙박스 영상을 선택해 주세요."); return; }
+  state.segments.forEach(function (s) {
+    Object.keys(s.urls).forEach(function (k) { URL.revokeObjectURL(s.urls[k]); });
+  });
+  state.segments = segments;
+  state.segIndex = 0;
+  state.quad = false;
+  els.emptyView.hidden = true;
+  els.viewer.hidden = false;
+  renderSegmentList();
+  loadSegment(0, false);
+  window.scrollTo(0, 0);
+}
+
+function loadSegment(index, autoplay) {
+  if (state.exporting) return;
+  state.segIndex = Math.max(0, Math.min(index, state.segments.length - 1));
+  var seg = currentSeg();
+  var token = ++state.loadToken;
+  state.trimStart = null; state.trimEnd = null; state.trimLoop = false;
+  state.sei = []; state.fps = null; state.sampleCount = 0; state.seiState = "loading";
+  els.exportMsg.innerHTML = "";
+  els.trimLoopBtn.setAttribute("aria-pressed", "false");
+
+  var present = presentChannels(seg);
+  if (present.indexOf(state.channel) < 0) state.channel = present[0];
+
+  // Build one native <video> per channel. Playback is never drawn through
+  // a canvas, so the browser decodes and shows every original frame at
+  // the original resolution; CSS only fits it to the screen.
+  els.videos.innerHTML = "";
+  state.videos = {}; state.cells = {};
+  var order = state.quad ? QUAD_ORDER : present;
+  buildCells(seg, order);
+
+  els.segWhen.textContent = seg.loose ? seg.stamp : fmtDateTime(seg.base).replace("  ", " ");
+  els.segWhat.textContent =
+    (state.segments.length > 1 ? (state.segIndex + 1) + " / " + state.segments.length + " 구간 · " : "") +
+    present.map(chanLabel).join(" · ");
+  els.prevSegBtn.disabled = state.segIndex === 0;
+  els.nextSegBtn.disabled = state.segIndex >= state.segments.length - 1;
+
+  renderChannels();
+  renderSegmentList();
+  applyView();
+  updateTrimUI();
+  updateMeta();
+  updateDashMsg();
+  resetDashboard();
+
+  var v = activeVideo();
+  if (v && autoplay) playAll();
+  updatePlayUI();
+
+  // Vehicle data comes from the front camera (fall back to whatever exists).
+  var sourceChan = seg.files.front ? "front" : present[0];
+  if (!seg.parsePromise) {
+    seg.parsePromise = parseTeslaMp4(seg.files[sourceChan]).catch(function () { return null; });
+  }
+  seg.parsePromise.then(function (parsed) {
+    seg.parsed = parsed;
+    if (token !== state.loadToken) return;
+    if (parsed) {
+      state.fps = parsed.fps;
+      state.sampleCount = parsed.sampleCount;
+      state.sei = parsed.sei || [];
+      state.seiState = state.sei.length ? "ready" : "missing";
+    } else {
+      state.seiState = "error";
+    }
+    updateDashMsg();
+    updateMeta();
+    lastDashKey = "";
+  });
+}
+
+function buildCells(seg, order) {
+  els.videos.innerHTML = "";
+  state.videos = {}; state.cells = {};
+  order.forEach(function (id) {
+    var cell = document.createElement("div");
+    cell.className = "cell";
+    cell.dataset.channel = id;
+    if (seg.files[id]) {
+      if (!seg.urls[id]) seg.urls[id] = URL.createObjectURL(seg.files[id]);
+      var v = document.createElement("video");
+      v.src = seg.urls[id];
+      v.muted = true;
+      v.playsInline = true;
+      v.setAttribute("playsinline", "");
+      v.setAttribute("muted", "");
+      v.preload = id === state.channel || state.quad ? "auto" : "metadata";
+      v.playbackRate = state.rate;
+      v.addEventListener("loadedmetadata", function () {
+        if (id === state.channel && !state.quad && v.videoWidth) {
+          els.stage.style.aspectRatio = v.videoWidth + " / " + v.videoHeight;
+        }
+        renderChannels();
+        updateMeta();
+        if (id === state.channel) updateTrimUI();
+      });
+      v.addEventListener("ended", function () { if (id === state.channel) onEnded(); });
+      v.addEventListener("play", updatePlayUI);
+      v.addEventListener("pause", updatePlayUI);
+      cell.appendChild(v);
+      var lbl = document.createElement("span");
+      lbl.className = "cell-label";
+      lbl.textContent = chanLabel(id);
+      cell.appendChild(lbl);
+      state.videos[id] = v;
+    } else {
+      cell.classList.add("missing");
+      cell.textContent = chanLabel(id) + " 파일 없음";
+    }
+    state.cells[id] = cell;
+    els.videos.appendChild(cell);
+  });
+}
+
+function applyView() {
+  els.stage.classList.toggle("quad", state.quad);
+  if (state.quad) {
+    els.stage.style.aspectRatio = "4 / 3";
+  } else {
+    Object.keys(state.cells).forEach(function (id) {
+      state.cells[id].style.display = id === state.channel ? "" : "none";
+    });
+    var v = activeVideo();
+    if (v && v.videoWidth) els.stage.style.aspectRatio = v.videoWidth + " / " + v.videoHeight;
+  }
+  els.chanBadge.textContent = chanLabel(state.channel);
+  renderChannels();
+}
+
+/* ---------- channel / view switching ---------- */
+function switchChannel(id) {
+  if (state.exporting) return;
+  var seg = currentSeg();
+  if (!seg || !seg.files[id]) return;
+  if (state.quad) { setQuad(false, id); return; }
+  if (id === state.channel) return;
+  var prev = activeVideo();
+  var t = prev ? prev.currentTime : 0;
+  var wasPlaying = prev && !prev.paused;
+  if (prev) prev.pause();
+  state.channel = id;
+  if (!state.videos[id]) buildCells(seg, presentChannels(seg));
+  var v = activeVideo();
+  applyView();
+  var seekAndMaybePlay = function () {
+    try { v.currentTime = t; } catch (e) {}
+    v.playbackRate = state.rate;
+    if (wasPlaying) v.play().catch(function () {});
+    updatePlayUI();
+  };
+  if (v.readyState >= 1) seekAndMaybePlay();
+  else v.addEventListener("loadedmetadata", seekAndMaybePlay, { once: true });
+  updateMeta();
+}
+
+function setQuad(on, focusChannel) {
+  if (state.exporting) return;
+  var seg = currentSeg();
+  if (!seg) return;
+  var prev = activeVideo();
+  var t = prev ? prev.currentTime : 0;
+  var wasPlaying = prev && !prev.paused;
+  Object.keys(state.videos).forEach(function (k) { state.videos[k].pause(); });
+  state.quad = on;
+  if (focusChannel) state.channel = focusChannel;
+  if (on && QUAD_ORDER.indexOf(state.channel) < 0) state.channel = seg.files.front ? "front" : presentChannels(seg)[0];
+  buildCells(seg, on ? QUAD_ORDER : presentChannels(seg));
+  applyView();
+  Object.keys(state.videos).forEach(function (id) {
+    var v = state.videos[id];
+    var sync = function () {
+      try { v.currentTime = t; } catch (e) {}
+      v.playbackRate = state.rate;
+      if (wasPlaying) v.play().catch(function () {});
+    };
+    if (v.readyState >= 1) sync();
+    else v.addEventListener("loadedmetadata", sync, { once: true });
+  });
+  updatePlayUI();
+  updateMeta();
+}
+
+function renderChannels() {
+  var seg = currentSeg();
+  if (!seg) return;
+  var present = presentChannels(seg);
+  els.channels.innerHTML = "";
+  present.forEach(function (id) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "chan-btn";
+    b.setAttribute("aria-pressed", String(!state.quad && state.channel === id));
+    var v = state.videos[id];
+    var res = v && v.videoWidth ? v.videoWidth + "×" + v.videoHeight : "";
+    b.innerHTML = esc(chanLabel(id)) + (res ? "<small>" + res + "</small>" : "");
+    b.addEventListener("click", function () { switchChannel(id); });
+    els.channels.appendChild(b);
+  });
+  if (present.length > 1) {
+    var q = document.createElement("button");
+    q.type = "button";
+    q.className = "chan-btn quad-btn";
+    q.setAttribute("aria-pressed", String(state.quad));
+    q.innerHTML = "2×2<small>동시 보기</small>";
+    q.addEventListener("click", function () { setQuad(!state.quad); });
+    els.channels.appendChild(q);
+  }
+}
+
+function renderSegmentList() {
+  var many = state.segments.length > 1;
+  els.segPanel.hidden = !many;
+  els.panels.classList.toggle("single", !many);
+  if (!many) return;
+  els.segDesc.textContent = state.segments.length + "개 구간 · 구간을 누르면 그 시간대로 이동합니다.";
+  els.segList.innerHTML = "";
+  state.segments.forEach(function (seg, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "seg-item";
+    b.setAttribute("aria-current", String(i === state.segIndex));
+    var d = seg.base;
+    var chans = presentChannels(seg).map(function (id) {
+      var c = CHANNELS.filter(function (x) { return x.id === id; })[0];
+      return "<span>" + esc(c ? c.short : id) + "</span>";
+    }).join("");
+    b.innerHTML =
+      '<span class="playing-dot"></span><span><span class="clock">' +
+      (seg.loose ? esc(seg.stamp) : pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds())) +
+      '</span><div class="date">' + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+      '</div></span><span class="chans">' + chans + "</span>";
+    b.addEventListener("click", function () {
+      var v = activeVideo();
+      loadSegment(i, !!(v && !v.paused));
+    });
+    els.segList.appendChild(b);
+  });
+}
+
+/* ---------- playback ---------- */
+function playAll() {
+  var master = activeVideo();
+  if (!master) return;
+  if (state.quad) {
+    Object.keys(state.videos).forEach(function (id) {
+      var v = state.videos[id];
+      if (v !== master && Math.abs(v.currentTime - master.currentTime) > 0.2) {
+        try { v.currentTime = master.currentTime; } catch (e) {}
+      }
+      v.playbackRate = state.rate;
+      v.play().catch(function () {});
+    });
+  } else {
+    master.playbackRate = state.rate;
+    master.play().catch(function () {});
+  }
+}
+function pauseAll() {
+  Object.keys(state.videos).forEach(function (id) { state.videos[id].pause(); });
+}
+function togglePlay() {
+  if (state.exporting) return;
+  var v = activeVideo();
+  if (!v) return;
+  if (v.paused || v.ended) {
+    if (v.ended) seekTo(0);
+    playAll();
+  } else pauseAll();
+  updatePlayUI();
+}
+function seekTo(t) {
+  if (state.exporting) return;
+  var master = activeVideo();
+  if (!master) return;
+  var dur = master.duration || 0;
+  t = Math.max(0, dur ? Math.min(t, Math.max(0, dur - 0.001)) : t);
+  var targets = state.quad ? Object.keys(state.videos).map(function (k) { return state.videos[k]; }) : [master];
+  targets.forEach(function (v) { try { v.currentTime = t; } catch (e) {} });
+}
+function stepFrames(n) {
+  var v = activeVideo();
+  if (!v) return;
+  pauseAll();
+  var fps = state.fps || 30;
+  // Land in the middle of the neighbouring frame so the browser shows
+  // exactly that frame, not the boundary.
+  var frame = Math.floor(v.currentTime * fps + 0.0001) + n;
+  seekTo((Math.max(0, frame) + 0.5) / fps);
+  updatePlayUI();
+}
+function onEnded() {
+  if (state.exporting) return;
+  if (state.continuous && state.segIndex < state.segments.length - 1) {
+    loadSegment(state.segIndex + 1, true);
+  } else {
+    pauseAll();
+    updatePlayUI();
+  }
+}
+function updatePlayUI() {
+  var v = activeVideo();
+  var playing = !!(v && !v.paused && !v.ended);
+  els.playIcon.hidden = playing;
+  els.pauseIcon.hidden = !playing;
+  els.playBtn.setAttribute("aria-label", playing ? "일시정지" : "재생");
+  els.bigPlay.hidden = playing || !v || v.currentTime > 0.05;
+}
+
+/* ---------- dashboard ---------- */
+var lastDashKey = "";
+function resetDashboard() { lastDashKey = ""; renderDashboard(null); }
+function seiAt(t) {
+  var arr = state.sei;
+  if (!arr.length) return null;
+  var lo = 0, hi = arr.length - 1;
+  if (t <= arr[0].t) return arr[0];
+  while (lo < hi) {
+    var mid = Math.ceil((lo + hi) / 2);
+    if (arr[mid].t <= t) lo = mid; else hi = mid - 1;
+  }
+  return arr[lo];
+}
+function renderDashboard(s) {
+  var key = s ? [s.t, s.speedMps, s.gear, s.steeringDeg, s.accelPedal, s.brake,
+                 s.blinkerLeft, s.blinkerRight, s.autopilot, state.showGps].join("|") : "none";
+  if (key === lastDashKey) return;
+  lastDashKey = key;
+  if (!s) {
+    els.speedNum.textContent = "--";
+    els.gearCircle.textContent = "–";
+    els.gearCircle.className = "gear none";
+    els.badgeAP.classList.remove("on");
+    els.badgeFSD.classList.remove("on");
+    els.wheelSvg.style.transform = "rotate(0deg)";
+    els.wheel.classList.remove("ap");
+    els.accFill.style.width = "0%";
+    els.brkState.textContent = "OFF";
+    els.brkState.classList.remove("on");
+    els.blinkL.classList.remove("on");
+    els.blinkR.classList.remove("on");
+    els.roSteer.textContent = "—";
+    els.roHeading.textContent = "—";
+    els.roGps.textContent = "";
+    els.apState.innerHTML = "";
+    return;
+  }
+  els.speedNum.textContent = s.speedMps !== undefined ? String(Math.round(s.speedMps * 3.6)) : "--";
+  var gears = ["P", "D", "R", "N"];
+  var g = s.gear !== undefined ? gears[s.gear] : null;
+  els.gearCircle.textContent = g || "–";
+  els.gearCircle.className = "gear" + (g ? (g === "R" ? " reverse" : "") : " none");
+
+  var ap = s.autopilot || 0;
+  els.badgeFSD.classList.toggle("on", ap === 1);
+  els.badgeAP.classList.toggle("on", ap === 2 || ap === 3);
+  els.wheel.classList.toggle("ap", ap > 0);
+  els.apState.innerHTML =
+    ap === 1 ? "<b>FSD</b> 주행 중" :
+    ap === 2 ? "<b>오토스티어</b> 주행 중" :
+    ap === 3 ? "<b>TACC</b> 크루즈 중" : "";
+
+  var steer = s.steeringDeg || 0;
+  // Tesla reports steering positive to the left; CSS rotation is clockwise.
+  els.wheelSvg.style.transform = "rotate(" + (-steer) + "deg)";
+  els.roSteer.textContent = (steer > 0 ? "좌 " : steer < 0 ? "우 " : "") + Math.abs(Math.round(steer)) + "°";
+
+  var pedal = s.accelPedal || 0;
+  if (pedal > 1.5) pedal = pedal / 100;   // some firmware reports percent
+  els.accFill.style.width = Math.max(0, Math.min(100, pedal * 100)) + "%";
+  els.brkState.textContent = s.brake ? "ON" : "OFF";
+  els.brkState.classList.toggle("on", !!s.brake);
+  els.blinkL.classList.toggle("on", !!s.blinkerLeft);
+  els.blinkR.classList.toggle("on", !!s.blinkerRight);
+
+  if (s.heading !== undefined && isFinite(s.heading)) {
+    var dirs = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
+    var h = ((s.heading % 360) + 360) % 360;
+    els.roHeading.textContent = dirs[Math.round(h / 45) % 8] + " " + Math.round(h) + "°";
+  } else els.roHeading.textContent = "—";
+
+  els.roGps.textContent = state.showGps ? gpsText(s, 5) : "";
+}
+function updateDashMsg() {
+  els.dashMsg.textContent =
+    state.seiState === "loading" ? "차량 정보 읽는 중…" :
+    state.seiState === "missing" ? "이 영상에는 차량 정보가 없습니다 (펌웨어 2025.44.25 이상부터 기록)" :
+    state.seiState === "error" ? "차량 정보를 읽지 못했습니다" : "";
+}
+
+function updateMeta() {
+  var seg = currentSeg();
+  if (!seg) { els.metaLine.innerHTML = ""; return; }
+  var v = activeVideo();
+  var parts = [];
+  if (v && v.videoWidth) parts.push("<b>원본 해상도</b> " + v.videoWidth + "×" + v.videoHeight);
+  var f = fmtFps(state.fps);
+  if (f) parts.push("<b>원본 프레임</b> " + f + "fps" + (state.sampleCount ? " (" + state.sampleCount.toLocaleString() + "프레임)" : ""));
+  if (state.seiState === "ready") parts.push("<b>차량 정보</b> " + state.sei.length.toLocaleString() + "프레임분");
+  var file = seg.files[state.channel];
+  if (file) parts.push('<span class="mono">' + esc(file.name) + "</span> · " + (file.size / 1048576).toFixed(1) + "MB");
+  els.metaLine.innerHTML = parts.join(" &nbsp;·&nbsp; ");
+}
+
+/* ---------- trim ---------- */
+function trimRange() {
+  var v = activeVideo();
+  var dur = v && v.duration ? v.duration : 0;
+  var a = state.trimStart !== null ? state.trimStart : 0;
+  var b = state.trimEnd !== null ? state.trimEnd : dur;
+  if (b <= a) b = Math.min(dur, a + 0.1);
+  return { start: a, end: b, duration: dur, explicit: state.trimStart !== null || state.trimEnd !== null };
+}
+function updateTrimUI() {
+  var v = activeVideo();
+  var dur = v && v.duration ? v.duration : 0;
+  els.trimStartT.textContent = state.trimStart !== null ? fmtClockMs(state.trimStart) : "";
+  els.trimEndT.textContent = state.trimEnd !== null ? fmtClockMs(state.trimEnd) : "";
+  els.trimStartBtn.classList.toggle("set", state.trimStart !== null);
+  els.trimEndBtn.classList.toggle("set", state.trimEnd !== null);
+  var r = trimRange();
+  if (dur > 0 && r.explicit) {
+    els.trackTrim.style.display = "block";
+    els.trackTrim.style.left = (r.start / dur * 100) + "%";
+    els.trackTrim.style.width = ((r.end - r.start) / dur * 100) + "%";
+    els.flagStart.style.display = state.trimStart !== null ? "block" : "none";
+    els.flagStart.style.left = (r.start / dur * 100) + "%";
+    els.flagEnd.style.display = state.trimEnd !== null ? "block" : "none";
+    els.flagEnd.style.left = (r.end / dur * 100) + "%";
+    els.trimInfo.innerHTML = "선택 구간 <b>" + fmtClockMs(r.start) + " – " + fmtClockMs(r.end) +
+      "</b> · " + (r.end - r.start).toFixed(1) + "초" +
+      (state.fps ? " · 약 " + Math.round((r.end - r.start) * state.fps).toLocaleString() + "프레임" : "");
+  } else {
+    els.trackTrim.style.display = "none";
+    els.flagStart.style.display = "none";
+    els.flagEnd.style.display = "none";
+    els.trimInfo.innerHTML = dur ? "구간을 지정하지 않으면 전체 " + fmtClock(dur) + "가 대상입니다." : "";
+  }
+}
+
+/* ---------- vehicle-data formatting (screen, capture, export) ---------- */
+function gearLetter(s) {
+  return s && s.gear !== undefined ? ["P", "D", "R", "N"][s.gear] || null : null;
+}
+function pedalRatio(s) {
+  var p = (s && s.accelPedal) || 0;
+  if (p > 1.5) p = p / 100;   // some firmware reports percent
+  return Math.max(0, Math.min(1, p));
+}
+function steeringText(s) {
+  if (!s || s.steeringDeg === undefined) return "—";
+  var steer = s.steeringDeg;
+  return (steer > 0 ? "좌 " : steer < 0 ? "우 " : "") + Math.abs(Math.round(steer)) + "°";
+}
+function headingText(s) {
+  if (!s || s.heading === undefined || !isFinite(s.heading)) return "—";
+  var dirs = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
+  var h = ((s.heading % 360) + 360) % 360;
+  return dirs[Math.round(h / 45) % 8] + " " + Math.round(h) + "°";
+}
+function gpsText(s, digits) {
+  if (!s || !isFinite(s.latitude) || !isFinite(s.longitude)) return "";
+  if (!s.latitude || !s.longitude) return "";   // 0,0 is "no fix", not a place
+  if (Math.abs(s.latitude) > 90 || Math.abs(s.longitude) > 180) return "";
+  return s.latitude.toFixed(digits || 6) + ", " + s.longitude.toFixed(digits || 6);
+}
+function apText(s) {
+  var ap = (s && s.autopilot) || 0;
+  return ap === 1 ? "FSD 주행 중" : ap === 2 ? "오토스티어 주행 중" : ap === 3 ? "TACC 크루즈 중" : "";
+}
+
+/* ---------- dashboard strip drawn into captures and exported video ----------
+   Designed once at 1280×240 and scaled to the output width. The static
+   furniture (background, rules, labels, pedal track) is pre-rendered to an
+   offscreen canvas; the values are redrawn at most every 0.25 s and only
+   when something visible actually changed, so during a real-time export
+   the per-frame work is just two drawImage calls. */
+function createDashboardRenderer(width, seg, channel) {
+  var u = width / 1280;
+  var height = Math.max(2, Math.round(240 * u / 2) * 2);
+  var SANS = '-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif';
+  var MONO = 'ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace';
+  function font(weight, size, mono) { return weight + " " + size + "px " + (mono ? MONO : SANS); }
+  function makeCanvas() {
+    var c = document.createElement("canvas");
+    c.width = width; c.height = height;
+    return c;
+  }
+  function roundRect(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  var staticCanvas = makeCanvas();
+  var sc = staticCanvas.getContext("2d", { alpha: false });
+  sc.scale(u, u);
+  sc.fillStyle = "#000000";
+  sc.fillRect(0, 0, 1280, 240);
+  sc.fillStyle = "#23232b";
+  sc.fillRect(0, 0, 1280, 2);          // seam under the video
+  sc.fillRect(650, 28, 1.5, 184);      // divider
+  sc.fillRect(680, 128, 564, 1.5);     // rule above the pedals
+  sc.textAlign = "left";
+  sc.fillStyle = "#9b9ba7";
+  sc.font = font(400, 22);
+  sc.fillText("km/h", 964, 100);
+  sc.font = font(700, 19);
+  sc.fillText("ACC", 784, 174);
+  sc.fillText("BRK", 784, 212);
+  sc.fillStyle = "#26262e";
+  roundRect(sc, 838, 158, 340, 9, 4.5);
+  sc.fill();
+
+  var canvas = makeCanvas();
+  var ctx = canvas.getContext("2d", { alpha: false });
+  ctx.scale(u, u);
+
+  function blinker(x, y, left, on) {
+    ctx.fillStyle = on ? "#35d07f" : "#2c2c34";
+    ctx.beginPath();
+    if (left) {
+      ctx.moveTo(x, y + 15); ctx.lineTo(x + 18, y); ctx.lineTo(x + 18, y + 8);
+      ctx.lineTo(x + 46, y + 8); ctx.lineTo(x + 46, y + 22); ctx.lineTo(x + 18, y + 22);
+      ctx.lineTo(x + 18, y + 30);
+    } else {
+      ctx.moveTo(x + 46, y + 15); ctx.lineTo(x + 28, y); ctx.lineTo(x + 28, y + 8);
+      ctx.lineTo(x, y + 8); ctx.lineTo(x, y + 22); ctx.lineTo(x + 28, y + 22);
+      ctx.lineTo(x + 28, y + 30);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  function badge(label, y, on) {
+    ctx.fillStyle = on ? "#35d07f" : "#26262e";
+    roundRect(ctx, 1042, y, 64, 34, 8);
+    ctx.fill();
+    ctx.fillStyle = on ? "#04150b" : "#8e8e9a";
+    ctx.font = font(800, 18);
+    ctx.textAlign = "center";
+    ctx.fillText(label, 1074, y + 24);
+  }
+  function wheel(steer, color) {
+    ctx.save();
+    ctx.translate(718, 186);
+    // Tesla reports steering positive to the left; canvas rotation is clockwise.
+    ctx.rotate(-steer * Math.PI / 180);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-30, -5); ctx.lineTo(-8, -5);
+    ctx.moveTo(8, -5); ctx.lineTo(30, -5);
+    ctx.moveTo(0, 7); ctx.lineTo(0, 30);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  var lastCheck = -Infinity, lastKey = "";
+  function update(t, force) {
+    if (!force && t - lastCheck < 0.25) return;
+    lastCheck = t;
+    var s = seiAt(t);
+    var second = Math.floor((seg.base.getTime() + t * 1000) / 1000);
+    var key = s ? [second,
+      s.speedMps !== undefined ? Math.round(s.speedMps * 3.6) : "",
+      gearLetter(s), Math.round(s.steeringDeg || 0), Math.round(pedalRatio(s) * 100),
+      !!s.brake, !!s.blinkerLeft, !!s.blinkerRight, s.autopilot || 0,
+      gpsText(s, 6), headingText(s)].join("|") : second + "|none";
+    if (!force && key === lastKey) return;
+    lastKey = key;
+
+    ctx.drawImage(staticCanvas, 0, 0, 1280, 240);
+    ctx.textAlign = "left";
+
+    // Left: recording time, GPS, steering / heading / channel, blinkers.
+    ctx.fillStyle = "#f2d50f";
+    ctx.font = font(700, 36, true);
+    ctx.fillText(fmtDateTime(new Date(seg.base.getTime() + t * 1000)), 36, 58);
+    ctx.fillStyle = "#e8e8ee";
+    ctx.font = font(600, 25, true);
+    ctx.fillText("GPS " + (gpsText(s, 6) || "—"), 36, 104);
+    ctx.fillStyle = "#b9b9c4";
+    ctx.font = font(400, 22);
+    ctx.fillText(s
+      ? "조향각 " + steeringText(s) + " · 방향 " + headingText(s) + " · " + chanLabel(channel)
+      : chanLabel(channel) + " · 차량 정보 없음", 36, 146);
+    blinker(36, 172, true, !!(s && s.blinkerLeft));
+    blinker(104, 172, false, !!(s && s.blinkerRight));
+    var ap = apText(s);
+    if (ap) {
+      ctx.fillStyle = "#35d07f";
+      ctx.font = font(700, 21);
+      ctx.textAlign = "left";
+      ctx.fillText(ap, 182, 196);
+    }
+
+    // Right: speed, AP/FSD, gear, steering wheel, pedals.
+    ctx.fillStyle = "#f4f4f7";
+    ctx.font = font(600, 94);
+    ctx.textAlign = "right";
+    ctx.fillText(s && s.speedMps !== undefined ? String(Math.round(s.speedMps * 3.6)) : "--", 952, 100);
+    var apState = (s && s.autopilot) || 0;
+    badge("AP", 24, apState === 2 || apState === 3);
+    badge("FSD", 66, apState === 1);
+
+    var g = gearLetter(s);
+    var gearColor = g === "R" ? "#f2d50f" : g ? "#35d07f" : "#33333e";
+    ctx.strokeStyle = gearColor;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(1202, 62, 40, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = g ? gearColor : "#55555f";
+    ctx.font = font(700, 38);
+    ctx.textAlign = "center";
+    ctx.fillText(g || "–", 1202, 76);
+
+    wheel(s ? (s.steeringDeg || 0) : 0, !s ? "#55555f" : apState > 0 ? "#35d07f" : "#e82127");
+    var ratio = pedalRatio(s);
+    if (s && ratio > 0) {
+      ctx.fillStyle = "#35d07f";
+      roundRect(ctx, 838, 158, Math.max(9, 340 * ratio), 9, 4.5);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#b9b9c4";
+    ctx.font = font(600, 19, true);
+    ctx.textAlign = "left";
+    ctx.fillText(s ? Math.round(ratio * 100) + "%" : "—", 1190, 168);
+    ctx.fillStyle = s && s.brake ? "#e82127" : "#8e8e9a";
+    ctx.font = font(800, 21);
+    ctx.fillText(s && s.brake ? "ON" : "OFF", 838, 212);
+  }
+
+  return { canvas: canvas, height: height, update: update };
+}
+
+/* ---------- capture (original resolution PNG) ---------- */
+function captureFrame(withInfo) {
+  if (withInfo === undefined) withInfo = true;
+  var v = activeVideo(), seg = currentSeg();
+  if (!v || !v.videoWidth) { toast("영상이 아직 준비되지 않았어요."); return; }
+  var t = v.currentTime;
+  // The frame itself is always the untouched original resolution; the
+  // vehicle data goes in a strip below it, never over the picture.
+  var dash = withInfo ? createDashboardRenderer(v.videoWidth, seg, state.channel) : null;
+  var canvas = document.createElement("canvas");
+  canvas.width = v.videoWidth;
+  canvas.height = v.videoHeight + (dash ? dash.height : 0);
+  var ctx = canvas.getContext("2d", { alpha: false });
+  ctx.drawImage(v, 0, 0);
+  if (dash) {
+    dash.update(t, true);
+    ctx.drawImage(dash.canvas, 0, v.videoHeight);
+  }
+  var name = seg.stamp + "-" + state.channel + "_" + fmtClock(t).replace(":", "-") +
+             "-" + String(Math.floor((t % 1) * 1000)).padStart(3, "0") +
+             (withInfo ? "_info" : "") + ".png";
+  canvas.toBlob(function (blob) {
+    if (!blob) { toast("캡쳐에 실패했어요."); return; }
+    var url = URL.createObjectURL(blob);
+    var item = document.createElement("div");
+    item.className = "cap-item";
+    item.innerHTML = '<img alt="캡쳐한 프레임"><div class="cap-t">' +
+      esc(chanLabel(state.channel)) + " " + fmtClockMs(t) + " · " + v.videoWidth + "×" + v.videoHeight +
+      (withInfo ? " + 정보" : " 원본") +
+      '</div><a download="' + esc(name) + '">PNG 저장</a>';
+    item.querySelector("img").src = url;
+    var a = item.querySelector("a");
+    a.href = url;
+    els.captures.prepend(item);
+    a.click();
+    toast(withInfo
+      ? "날짜시간·GPS·차량 정보를 포함해 캡쳐했어요. 영상 부분은 원본 " + v.videoWidth + "×" + v.videoHeight + " 그대로입니다."
+      : "원본 해상도 " + v.videoWidth + "×" + v.videoHeight + "로 캡쳐했어요.");
+  }, "image/png");
+}
+
+/* ---------- clip export (MediaRecorder, vehicle data burned in) ----------
+   H.264 first: it is hardware-encoded on Windows and iPhone, whereas VP9
+   is software-encoded and is the usual reason a real-time canvas export
+   stutters. No codec level is pinned, so tall dashcam frames are not
+   squeezed into a level that cannot hold them. */
+function pickMime() {
+  var candidates = [
+    'video/mp4;codecs="avc1"', "video/mp4",
+    'video/webm;codecs="h264"', 'video/webm;codecs="vp8"',
+    'video/webm;codecs="vp9"', "video/webm"
+  ];
+  for (var i = 0; i < candidates.length; i++) {
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(candidates[i])) return candidates[i];
+  }
+  return "";
+}
+
+async function exportClip() {
+  var seg = currentSeg();
+  if (!seg || state.exporting) return;
+  if (state.quad) {
+    setQuad(false, state.channel);
+    var fresh = activeVideo();
+    if (fresh && fresh.readyState < 1) {
+      await new Promise(function (resolve) {
+        fresh.addEventListener("loadedmetadata", resolve, { once: true });
+        setTimeout(resolve, 3000);
+      });
+    }
+  }
+  var v = activeVideo();
+  if (!v || !v.videoWidth) { toast("영상이 아직 준비되지 않았어요."); return; }
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    els.exportMsg.innerHTML =
+      "이 브라우저는 영상 구간 저장을 지원하지 않습니다. 아이폰 Safari 버전에 따라 막혀 있을 수 있어요. " +
+      "번호판 확인은 <b>정보 포함 캡쳐</b>가 원본 그대로라 가장 정확하고, 구간 영상이 꼭 필요하면 PC 크롬에서 같은 파일을 열어 저장하세요.";
+    return;
+  }
+  var r = trimRange();
+  if (r.end - r.start < 0.2) { toast("선택 구간이 너무 짧아요."); return; }
+
+  state.exporting = true;
+  state.exportCancelled = false;
+  els.exportBtn.disabled = true;
+  els.exportCancelBtn.hidden = false;
+  els.exportProgress.hidden = false;
+  els.exportBar.style.width = "0%";
+  var fps = state.fps || 30;
+  // Chosen width is a cap, never an upscale; H.264 wants even dimensions.
+  function even(n) { return Math.max(2, Math.round(n / 2) * 2); }
+  var outWidth = even(state.exportWidth && state.exportWidth < v.videoWidth
+    ? state.exportWidth : v.videoWidth);
+  var outVideoHeight = even(v.videoHeight * outWidth / v.videoWidth);
+  var dash = createDashboardRenderer(outWidth, seg, state.channel);
+  var outHeight = outVideoHeight + dash.height;
+  // Generous for dashcam detail, but scaled to the frame instead of a flat
+  // 50 Mbps that can itself overload the encoder and drop frames.
+  var bitsPerSecond = Math.round(Math.max(12000000,
+    Math.min(32000000, outWidth * outHeight * fps * 0.18)));
+  els.exportMsg.innerHTML = "저장 중… " + chanLabel(state.channel) + " 채널을 " +
+    (outWidth === even(v.videoWidth) ? "원본 해상도 " : "") + outWidth + "×" + outVideoHeight +
+    " 영상에 날짜시간·GPS·차량 정보를 아래에 새겨 " + (fmtFps(fps) || fps) +
+    "fps로 실시간 녹화합니다. 선택 구간 길이만큼 시간이 걸리니 화면을 켠 채로 두세요.";
+
+  pauseAll();
+
+  await new Promise(function (resolve) {
+    var done = false;
+    var finish = function () { if (!done) { done = true; resolve(); } };
+    v.addEventListener("seeked", finish, { once: true });
+    setTimeout(finish, 2500);
+    try { v.currentTime = r.start; } catch (e) { finish(); }
+  });
+
+  var canvas = document.createElement("canvas");
+  canvas.width = outWidth;
+  canvas.height = outHeight;
+  var ctx = canvas.getContext("2d", { alpha: false });
+  function paint(t, forceDash) {
+    ctx.drawImage(v, 0, 0, outWidth, outVideoHeight);
+    dash.update(t, forceDash);   // throttled inside: 0.25 s / visible change
+    ctx.drawImage(dash.canvas, 0, outVideoHeight);
+  }
+  paint(r.start, true);
+
+  var stream, track, manual = false;
+  try {
+    stream = canvas.captureStream(0);
+    track = stream.getVideoTracks()[0];
+    manual = !!(track && track.requestFrame && v.requestVideoFrameCallback);
+    if (!manual) { stream = canvas.captureStream(Math.round(fps)); track = stream.getVideoTracks()[0]; }
+  } catch (e) {
+    finishExport("영상 저장을 시작하지 못했습니다. 캡쳐 PNG는 그대로 쓸 수 있어요.");
+    return;
+  }
+
+  var mime = pickMime();
+  var recorder;
+  try {
+    recorder = new MediaRecorder(stream, mime ?
+      { mimeType: mime, videoBitsPerSecond: bitsPerSecond } : { videoBitsPerSecond: bitsPerSecond });
+  } catch (e) {
+    finishExport("영상 저장을 시작하지 못했습니다. 캡쳐 PNG는 그대로 쓸 수 있어요.");
+    return;
+  }
+  var chunks = [];
+  recorder.addEventListener("dataavailable", function (e) { if (e.data && e.data.size) chunks.push(e.data); });
+  recorder.addEventListener("stop", function () {
+    pauseAll();
+    if (state.exportCancelled) { finishExport("저장을 취소했습니다."); return; }
+    var type = recorder.mimeType || mime || "video/mp4";
+    var ext = type.indexOf("webm") >= 0 ? "webm" : "mp4";
+    var blob = new Blob(chunks, { type: type });
+    var url = URL.createObjectURL(blob);
+    var name = seg.stamp + "-" + state.channel + "_" + fmtClock(r.start).replace(":", "-") +
+               "_" + fmtClock(r.end).replace(":", "-") + "_info." + ext;
+    els.exportMsg.innerHTML =
+      '<a href="' + url + '" download="' + esc(name) + '">' + esc(name) + " 저장</a> · " +
+      (blob.size / 1048576).toFixed(1) + "MB<br>" +
+      outWidth + "×" + outVideoHeight + " 영상 아래에 녹화 날짜시간·GPS 좌표·속도·기어·조향각 등 차량 정보가 함께 새겨져 있습니다. " +
+      "브라우저가 다시 인코딩한 파일이라 원본보다 화질이 조금 떨어질 수 있고, 끊겨 보이면 저장 해상도를 1920px나 1280px로 낮춰 다시 저장해 보세요. " +
+      "번호판 판독이 목적이면 캡쳐 PNG나 원본 파일을 함께 보관하세요.";
+    finishExport(null, true);
+    var a = els.exportMsg.querySelector("a");
+    if (a) a.click();
+  });
+
+  var stopped = false, frameCallbackId = null, watchTimer = null, lastProgress = 0;
+  function stopRecording() {
+    if (stopped) return;
+    stopped = true;
+    if (watchTimer) clearInterval(watchTimer);
+    if (frameCallbackId !== null && v.cancelVideoFrameCallback) {
+      try { v.cancelVideoFrameCallback(frameCallbackId); } catch (e) {}
+    }
+    v.removeEventListener("ended", stopRecording);
+    try { if (recorder.state !== "inactive") recorder.stop(); } catch (e) {}
+  }
+  function pastEnd(t) { return state.exportCancelled || v.ended || t >= r.end - 0.001; }
+  function reportProgress(t) {
+    var now = performance.now();
+    if (now - lastProgress < 250) return;   // DOM writes compete with encoding
+    lastProgress = now;
+    els.exportBar.style.width =
+      Math.max(0, Math.min(100, (t - r.start) / (r.end - r.start) * 100)) + "%";
+  }
+  // Paint only when the decoder presents a new frame, stamped with that
+  // frame's own media time — never on a display refresh that has no new
+  // picture to show.
+  function onFrame(now, metadata) {
+    frameCallbackId = null;
+    if (stopped) return;
+    var t = metadata && isFinite(metadata.mediaTime) ? metadata.mediaTime : v.currentTime;
+    paint(t, false);
+    if (manual && track) track.requestFrame();
+    reportProgress(t);
+    if (pastEnd(t)) { els.exportBar.style.width = "100%"; stopRecording(); return; }
+    frameCallbackId = v.requestVideoFrameCallback(onFrame);
+  }
+  function onAnimationFrame() {
+    if (stopped) return;
+    var t = v.currentTime;
+    paint(t, false);
+    reportProgress(t);
+    if (pastEnd(t)) { els.exportBar.style.width = "100%"; stopRecording(); return; }
+    requestAnimationFrame(onAnimationFrame);
+  }
+
+  v.playbackRate = 1;
+  v.addEventListener("ended", stopRecording);
+  try {
+    recorder.start(1000);
+  } catch (e) {
+    v.removeEventListener("ended", stopRecording);
+    finishExport("이 해상도로는 영상 저장을 시작하지 못했습니다. 저장 해상도를 1920px나 1280px로 낮춰 다시 시도해 보세요.");
+    return;
+  }
+  if (manual && track) track.requestFrame();
+  if (v.requestVideoFrameCallback) frameCallbackId = v.requestVideoFrameCallback(onFrame);
+  else requestAnimationFrame(onAnimationFrame);
+  // The last frame's media time is before the clip end, and a cancel or a
+  // stalled frame callback produces no frame at all — catch those here
+  // instead of hanging.
+  var startedAt = Date.now();
+  watchTimer = setInterval(function () {
+    if (state.exportCancelled || v.ended || v.currentTime >= r.end + 0.25 ||
+        Date.now() - startedAt > (r.end - r.start) * 1000 + 30000) stopRecording();
+  }, 250);
+  try { await v.play(); } catch (e) {}
+}
+
+function finishExport(msg, keepMsg) {
+  state.exporting = false;
+  els.exportBtn.disabled = false;
+  els.exportCancelBtn.hidden = true;
+  els.exportProgress.hidden = true;
+  var v = activeVideo();
+  if (v) v.playbackRate = state.rate;
+  if (msg && !keepMsg) els.exportMsg.textContent = msg;
+  updatePlayUI();
+}
+
+/* ---------- render loop ---------- */
+var lastUiTime = -1;
+function loop() {
+  requestAnimationFrame(loop);
+  // During a real-time export the encoder needs the main thread; the
+  // on-screen dashboard and timeline catch up when it finishes.
+  if (els.viewer.hidden || state.exporting) return;
+  var v = activeVideo(), seg = currentSeg();
+  if (!v || !seg) return;
+  var t = v.currentTime || 0;
+  var dur = v.duration || 0;
+
+  // Trim repeat + quad drift correction
+  if (!v.paused && !state.exporting) {
+    if (state.trimLoop && state.trimEnd !== null && t >= state.trimEnd) {
+      seekTo(state.trimStart || 0);
+      return;
+    }
+    if (state.quad) {
+      Object.keys(state.videos).forEach(function (id) {
+        var o = state.videos[id];
+        if (o !== v && !o.paused && Math.abs(o.currentTime - t) > 0.35) {
+          try { o.currentTime = t; } catch (e) {}
+        }
+      });
+    }
+  }
+
+  renderDashboard(seiAt(t));
+  els.bigPlay.hidden = !v.paused || t > 0.05 || state.exporting;
+  if (Math.abs(t - lastUiTime) < 0.005 && dur) return;
+  lastUiTime = t;
+
+  els.timestamp.textContent = fmtDateTime(new Date(seg.base.getTime() + t * 1000));
+  if (dur) {
+    if (document.activeElement !== els.seek || !state.scrubbing) {
+      els.seek.max = String(dur);
+      if (!state.scrubbing) els.seek.value = String(t);
+    }
+    els.trackPlayed.style.width = (t / dur * 100) + "%";
+    els.timeDur.textContent = fmtClock(dur);
+  }
+  els.timeCur.textContent = fmtClock(t);
+  els.frameInfo.textContent = state.fps
+    ? Math.floor(t * state.fps).toLocaleString() + (state.sampleCount ? " / " + state.sampleCount.toLocaleString() : "") + " 프레임"
+    : "";
+}
+requestAnimationFrame(loop);
+
+/* ---------- wiring ---------- */
+$("pickBtn").addEventListener("click", function () { els.fileInput.click(); });
+$("repickBtn").addEventListener("click", function () { els.fileInput.click(); });
+els.fileInput.addEventListener("change", function () {
+  if (els.fileInput.files.length) loadFiles(els.fileInput.files);
+  els.fileInput.value = "";
+});
+["dragenter", "dragover"].forEach(function (ev) {
+  document.addEventListener(ev, function (e) { e.preventDefault(); els.dropzone.classList.add("drag"); });
+});
+["dragleave", "drop"].forEach(function (ev) {
+  document.addEventListener(ev, function (e) { e.preventDefault(); els.dropzone.classList.remove("drag"); });
+});
+document.addEventListener("drop", function (e) {
+  if (e.dataTransfer && e.dataTransfer.files.length) loadFiles(e.dataTransfer.files);
+});
+
+els.playBtn.addEventListener("click", togglePlay);
+els.bigPlay.addEventListener("click", togglePlay);
+els.stage.addEventListener("click", function (e) {
+  if (e.target === els.bigPlay || els.bigPlay.contains(e.target)) return;
+  if (e.target.tagName === "VIDEO") togglePlay();
+});
+$("back10").addEventListener("click", function () { var v = activeVideo(); if (v) seekTo(v.currentTime - 10); });
+$("fwd10").addEventListener("click", function () { var v = activeVideo(); if (v) seekTo(v.currentTime + 10); });
+$("framePrev").addEventListener("click", function () { stepFrames(-1); });
+$("frameNext").addEventListener("click", function () { stepFrames(1); });
+els.prevSegBtn.addEventListener("click", function () {
+  var v = activeVideo(); loadSegment(state.segIndex - 1, !!(v && !v.paused));
+});
+els.nextSegBtn.addEventListener("click", function () {
+  var v = activeVideo(); loadSegment(state.segIndex + 1, !!(v && !v.paused));
+});
+
+els.seek.addEventListener("pointerdown", function () { state.scrubbing = true; });
+els.seek.addEventListener("input", function () { seekTo(parseFloat(els.seek.value)); lastUiTime = -1; });
+["pointerup", "pointercancel", "change"].forEach(function (ev) {
+  els.seek.addEventListener(ev, function () { state.scrubbing = false; });
+});
+
+RATES.forEach(function (rate) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.textContent = rate + "×";
+  b.setAttribute("aria-pressed", String(rate === state.rate));
+  b.addEventListener("click", function () {
+    state.rate = rate;
+    Array.prototype.forEach.call(els.rateCtl.children, function (c, i) {
+      c.setAttribute("aria-pressed", String(RATES[i] === rate));
+    });
+    Object.keys(state.videos).forEach(function (id) { state.videos[id].playbackRate = rate; });
+  });
+  els.rateCtl.appendChild(b);
+});
+
+$("gpsBtn").addEventListener("click", function () {
+  state.showGps = !state.showGps;
+  this.setAttribute("aria-pressed", String(state.showGps));
+  this.style.opacity = state.showGps ? "" : ".5";
+  lastDashKey = "";
+});
+
+Array.prototype.forEach.call($("exportResCtl").children, function (b) {
+  b.addEventListener("click", function () {
+    state.exportWidth = parseInt(b.dataset.width, 10) || 0;
+    Array.prototype.forEach.call($("exportResCtl").children, function (c) {
+      c.setAttribute("aria-pressed", String(c === b));
+    });
+  });
+});
+
+els.continuousBtn.addEventListener("click", function () {
+  state.continuous = !state.continuous;
+  els.continuousBtn.setAttribute("aria-pressed", String(state.continuous));
+  els.continuousBtn.style.opacity = state.continuous ? "" : ".5";
+});
+
+$("fsBtn").addEventListener("click", function () {
+  var v = activeVideo();
+  if (els.stage.requestFullscreen && document.fullscreenEnabled) {
+    els.stage.requestFullscreen().catch(function () {
+      if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+    });
+  } else if (v && v.webkitEnterFullscreen) {
+    v.webkitEnterFullscreen();   // iPhone: native video fullscreen, original resolution
+  } else if (v && v.requestFullscreen) {
+    v.requestFullscreen().catch(function () {});
+  }
+});
+
+els.trimStartBtn.addEventListener("click", function () {
+  var v = activeVideo(); if (!v) return;
+  state.trimStart = v.currentTime;
+  if (state.trimEnd !== null && state.trimEnd <= state.trimStart) state.trimEnd = null;
+  updateTrimUI();
+});
+els.trimEndBtn.addEventListener("click", function () {
+  var v = activeVideo(); if (!v) return;
+  state.trimEnd = v.currentTime;
+  if (state.trimStart !== null && state.trimStart >= state.trimEnd) state.trimStart = null;
+  updateTrimUI();
+});
+$("trimClearBtn").addEventListener("click", function () {
+  state.trimStart = null; state.trimEnd = null; state.trimLoop = false;
+  els.trimLoopBtn.setAttribute("aria-pressed", "false");
+  updateTrimUI();
+});
+els.trimLoopBtn.addEventListener("click", function () {
+  state.trimLoop = !state.trimLoop;
+  els.trimLoopBtn.setAttribute("aria-pressed", String(state.trimLoop));
+  if (state.trimLoop) {
+    var r = trimRange();
+    seekTo(r.start);
+    playAll();
+  }
+});
+$("captureBtn").addEventListener("click", function () { captureFrame(true); });
+$("captureRawBtn").addEventListener("click", function () { captureFrame(false); });
+els.exportBtn.addEventListener("click", exportClip);
+els.exportCancelBtn.addEventListener("click", function () { state.exportCancelled = true; });
+
+document.addEventListener("keydown", function (e) {
+  if (els.viewer.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  var tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" && e.target !== els.seek) return;
+  var v = activeVideo();
+  if (!v) return;
+  if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); seekTo(v.currentTime - 10); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); seekTo(v.currentTime + 10); }
+  else if (e.key === ",") stepFrames(-1);
+  else if (e.key === ".") stepFrames(1);
+  else if (e.key === "c" || e.key === "C") captureFrame(true);
+  else if (e.key === "f" || e.key === "F") $("fsBtn").click();
+  else if (/^[1-6]$/.test(e.key)) {
+    var present = presentChannels(currentSeg());
+    var id = present[+e.key - 1];
+    if (id) switchChannel(id);
+  }
+});
+</script>
+</body>
+</html>
