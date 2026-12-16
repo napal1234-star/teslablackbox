@@ -270,6 +270,8 @@
   .btn.set .t{color:#ff7a7e}
   .trim-info{font-size:12.5px;color:var(--muted);margin:8px 0 0;font-variant-numeric:tabular-nums}
   .trim-info b{color:var(--text)}
+  .trim-info.invalid{color:#ff8a8e}
+  .trim-info.invalid b{color:#ffb3b5}
   .export-msg{font-size:13px;color:var(--muted);margin-top:12px;line-height:1.65}
   .export-msg:empty{display:none}
   .export-msg a{color:var(--blue);font-weight:700}
@@ -298,6 +300,15 @@
   .cap-item img{width:132px;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block;background:#000}
   .cap-item a{display:block;font-size:12px;color:var(--blue);font-weight:700;text-decoration:none;padding:7px 2px 2px;min-height:32px}
   .cap-item .cap-t{font-family:var(--mono);font-size:11px;color:var(--faint);padding:0 2px}
+
+  /* ---------- save to the photo library (Web Share sheet) ---------- */
+  .photos-save{margin-top:10px}
+  .btn.photos-btn{width:100%;background:#f4f4f7;border-color:#f4f4f7;color:#0c0c0f}
+  .btn.photos-btn:active{background:#d9d9e1}
+  .photos-hint{font-size:12px;color:var(--muted);line-height:1.5;margin:6px 0 0}
+  .cap-item .photos-save{margin-top:8px}
+  .cap-item .photos-btn{min-height:44px;padding:0 8px;font-size:13.5px}
+  .export-msg .photos-save{margin:10px 0 12px}
 
   .meta-line{font-size:12.5px;color:var(--faint);margin-top:12px;line-height:1.8;word-break:break-all}
   .meta-line b{color:var(--muted);font-weight:600}
@@ -1272,13 +1283,106 @@ function loadFiles(files) {
   return segments.length;
 }
 
+/* ---------- photo library (Web Share API) ----------
+   A web page cannot write into the iPhone photo library itself; the one
+   route in is the system share sheet, where "이미지 저장" / "비디오 저장"
+   puts the file in Photos. So a finished capture or clip is handed over
+   as a File and the user picks that entry. The payload is the file alone
+   — adding text or a URL can push the save entry out of the sheet — and
+   the share always starts from its own button, because a share sheet
+   needs a fresh user gesture and a real-time export ends long after the
+   click that started it. */
+/* PHOTOS-START */
+function shareableFile(blob, name) {
+  if (!blob || typeof File === "undefined" ||
+      !navigator.share || !navigator.canShare) return null;
+  // MediaRecorder reports 'video/mp4;codecs="avc1"'; share targets and
+  // the photo library recognise the plain type, so strip the parameters.
+  var type = String(blob.type || "").split(";")[0].trim().toLowerCase();
+  if (!type) {
+    type = /\.png$/i.test(name) ? "image/png"
+      : /\.webm$/i.test(name) ? "video/webm" : "video/mp4";
+  }
+  var file;
+  try {
+    file = new File([blob], name, { type: type, lastModified: Date.now() });
+  } catch (e) { return null; }
+  try { return navigator.canShare({ files: [file] }) ? file : null; }
+  catch (e) { return null; }
+}
+
+var photosShareProbe;
+function photosShareSupported() {
+  if (photosShareProbe === undefined) {
+    photosShareProbe = !!shareableFile(new Blob([], { type: "image/png" }), "capture.png");
+  }
+  return photosShareProbe;
+}
+
+/* "shared" only means the sheet finished — which entry the user picked
+   is not reported back, so nothing here claims the file reached Photos.
+   Closing the sheet is a cancellation, never an error. */
+async function shareFileToPhotos(file) {
+  try {
+    await navigator.share({ files: [file] });
+    return "shared";
+  } catch (e) {
+    return e && e.name === "AbortError" ? "cancelled" : "failed";
+  }
+}
+/* PHOTOS-END */
+
+function makePhotosSave(file, sheetAction) {
+  var wrap = document.createElement("div");
+  wrap.className = "photos-save";
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn photos-btn";
+  button.innerHTML =
+    '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M8 7l4-3.5L16 7"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>' +
+    "사진첩에 저장";
+  var hint = document.createElement("p");
+  hint.className = "photos-hint";
+  hint.textContent = "공유창에서 '" + sheetAction + "'을 선택하면 사진첩에 들어갑니다.";
+  button.addEventListener("click", async function () {
+    if (button.disabled) return;
+    button.disabled = true;
+    var result = await shareFileToPhotos(file);
+    button.disabled = false;
+    // A cancelled sheet leaves the button ready to try again; a sheet
+    // that cannot open at all (some in-app browsers block sharing)
+    // points at the download link that is always kept alongside.
+    if (result === "failed") toast("공유창을 열지 못했어요. 다운로드 링크로 저장해 주세요.");
+  });
+  wrap.appendChild(button);
+  wrap.appendChild(hint);
+  return wrap;
+}
+
+function revealSaveAction(el) {
+  try {
+    el.scrollIntoView({
+      block: "nearest",
+      behavior: window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    });
+  } catch (e) {}
+}
+
+function defaultSaveDestination() {
+  return photosShareSupported()
+    ? "저장 위치 <b>사진첩</b> · 캡쳐·구간 영상 저장 뒤 '사진첩에 저장' 버튼이 나옵니다 (파일 다운로드도 가능)"
+    : "저장 위치 <b>브라우저 다운로드 폴더</b>";
+}
+
 /* ---------- designated folders (File System Access API) ----------
    Chrome and Edge can keep a directory handle the user picked, so the
    TeslaCam folder can be reopened recursively and captures/clips can be
    written straight into a chosen folder. Only the two handles live in
    IndexedDB — no video or vehicle data is stored. Browsers without the
    API (iPhone Safari, Firefox) never see the buttons and keep the plain
-   file picker plus browser downloads. */
+   file picker, with the photo-library share button or a browser
+   download for anything saved. */
 /* FOLDERS-START */
 var folderState = {
   supported: typeof window.showDirectoryPicker === "function",
@@ -1369,7 +1473,10 @@ function renderFolders() {
   els.folderDesc.hidden = !supported;
   els.folderUnsupported.hidden = supported;
   if (!supported) {
-    els.saveDestination.innerHTML = "저장 위치 <b>브라우저 다운로드 폴더</b>";
+    els.folderUnsupported.textContent = photosShareSupported()
+      ? "이 브라우저에서는 폴더 지정이 안 되지만, 캡쳐와 구간 영상은 만든 뒤 '사진첩에 저장' 버튼으로 공유창을 열어 사진첩에 넣을 수 있어요. 윈도우 Chrome이나 Edge에서 열면 열기·저장 폴더를 지정할 수 있습니다."
+      : "이 브라우저에서는 폴더 지정이 안 돼 다운로드 폴더에 저장됩니다. 파일 선택과 캡쳐·영상 저장은 그대로 쓸 수 있고, 윈도우 Chrome이나 Edge에서 열면 열기·저장 폴더를 지정할 수 있어요.";
+    els.saveDestination.innerHTML = defaultSaveDestination();
     return;
   }
 
@@ -1407,8 +1514,9 @@ function renderFolders() {
 
   els.saveDestination.innerHTML = save
     ? "저장 위치 <b>" + esc(save.name) + "</b> / 캡쳐 · 편집본" +
-      (folderState.savePermission === "granted" ? "" : " · 권한 확인 필요")
-    : "저장 위치 <b>브라우저 다운로드 폴더</b>";
+      (folderState.savePermission === "granted" ? "" : " · 권한 확인 필요") +
+      (photosShareSupported() ? " · 사진첩 저장 버튼도 함께 표시" : "")
+    : defaultSaveDestination();
 }
 
 /* Walk the chosen folder and everything under it. Only TeslaCam-style
@@ -1587,7 +1695,9 @@ async function clearSaveFolder() {
   folderState.savePermission = "";
   renderFolders();
   await folderHandleDelete("save");
-  toast("저장 폴더 지정을 해제했어요. 이제 다운로드 폴더에 저장됩니다.");
+  toast(photosShareSupported()
+    ? "저장 폴더 지정을 해제했어요. 이제 사진첩 버튼이나 다운로드로 저장합니다."
+    : "저장 폴더 지정을 해제했어요. 이제 다운로드 폴더에 저장됩니다.");
 }
 
 /* Never overwrite: "clip.png", then "clip (2).png", "clip (3).png"… */
@@ -2049,15 +2159,74 @@ function updateMeta() {
   els.metaLine.innerHTML = parts.join(" &nbsp;·&nbsp; ");
 }
 
-/* ---------- trim ---------- */
+/* ---------- trim ----------
+   The range on screen and the range an export records come from this one
+   resolver, so they cannot drift apart. A backwards range is reported as
+   invalid instead of being silently nudged into a different clip. */
+/* TRIM-EXPORT-START */
+function resolveTrimRange(trimStart, trimEnd, dur) {
+  dur = isFinite(dur) && dur > 0 ? dur : 0;
+  function clamp(t) { return Math.max(0, dur ? Math.min(t, dur) : t); }
+  var a = trimStart !== null && trimStart !== undefined ? clamp(trimStart) : 0;
+  var b = trimEnd !== null && trimEnd !== undefined ? clamp(trimEnd) : dur;
+  return {
+    start: a, end: b, duration: dur,
+    explicit: (trimStart !== null && trimStart !== undefined) ||
+              (trimEnd !== null && trimEnd !== undefined),
+    valid: dur > 0 && b > a
+  };
+}
+
+/* Which frames an export may record, judged by each frame's own media
+   time. "wait" is the guard that keeps a slow or keyframe-snapped seek
+   from recording the clip from the beginning: playback may pass through
+   earlier frames, but none of them is painted or recorded. The frame
+   that contains the start instant (its media time can sit up to one
+   frame before it) is the first one kept; the first frame past the end
+   stops the recording without being kept. */
+function exportFrameDecision(t, r, fps) {
+  var frameDur = 1 / (fps || 30);
+  if (t < r.start - frameDur + 0.0005) return "wait";
+  if (t > r.end + 0.001) return "stop";
+  return "record";
+}
+
+/* Seek and resolve only on the real "seeked" event. The old export gave
+   the seek 2.5 s and then recorded anyway, so a big USB clip whose seek
+   took longer (decoding from the previous keyframe at original
+   resolution) could be recorded from wherever it still was. A timeout
+   here means failure, never "close enough". */
+function seekVideoAndWait(v, target, timeoutMs, isCancelled) {
+  return new Promise(function (resolve) {
+    if (!v.seeking && Math.abs(v.currentTime - target) < 0.001) { resolve(true); return; }
+    var done = false, timer = null, poll = null;
+    function finish(ok) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (poll) clearInterval(poll);
+      v.removeEventListener("seeked", onSeeked);
+      v.removeEventListener("error", onError);
+      resolve(ok);
+    }
+    function onSeeked() { finish(true); }
+    function onError() { finish(false); }
+    v.addEventListener("seeked", onSeeked);
+    v.addEventListener("error", onError);
+    timer = setTimeout(function () { finish(false); }, timeoutMs || 20000);
+    if (isCancelled) {
+      poll = setInterval(function () { if (isCancelled()) finish(false); }, 100);
+    }
+    try { v.currentTime = target; } catch (e) { finish(false); }
+  });
+}
+/* TRIM-EXPORT-END */
+
 function trimRange() {
   var v = activeVideo();
-  var dur = v && v.duration ? v.duration : 0;
-  var a = state.trimStart !== null ? state.trimStart : 0;
-  var b = state.trimEnd !== null ? state.trimEnd : dur;
-  if (b <= a) b = Math.min(dur, a + 0.1);
-  return { start: a, end: b, duration: dur, explicit: state.trimStart !== null || state.trimEnd !== null };
+  return resolveTrimRange(state.trimStart, state.trimEnd, v && v.duration ? v.duration : 0);
 }
+var TRIM_INVALID_MSG = "선택 구간이 올바르지 않아요. '여기부터'를 '여기까지'보다 앞에 지정해 주세요.";
 function updateTrimUI() {
   var v = activeVideo();
   var dur = v && v.duration ? v.duration : 0;
@@ -2066,17 +2235,26 @@ function updateTrimUI() {
   els.trimStartBtn.classList.toggle("set", state.trimStart !== null);
   els.trimEndBtn.classList.toggle("set", state.trimEnd !== null);
   var r = trimRange();
+  els.trimInfo.classList.toggle("invalid", dur > 0 && r.explicit && !r.valid);
   if (dur > 0 && r.explicit) {
-    els.trackTrim.style.display = "block";
-    els.trackTrim.style.left = (r.start / dur * 100) + "%";
-    els.trackTrim.style.width = ((r.end - r.start) / dur * 100) + "%";
     els.flagStart.style.display = state.trimStart !== null ? "block" : "none";
     els.flagStart.style.left = (r.start / dur * 100) + "%";
     els.flagEnd.style.display = state.trimEnd !== null ? "block" : "none";
     els.flagEnd.style.left = (r.end / dur * 100) + "%";
-    els.trimInfo.innerHTML = "선택 구간 <b>" + fmtClockMs(r.start) + " – " + fmtClockMs(r.end) +
-      "</b> · " + (r.end - r.start).toFixed(1) + "초" +
-      (state.fps ? " · 약 " + Math.round((r.end - r.start) * state.fps).toLocaleString() + "프레임" : "");
+    if (r.valid) {
+      els.trackTrim.style.display = "block";
+      els.trackTrim.style.left = (r.start / dur * 100) + "%";
+      els.trackTrim.style.width = ((r.end - r.start) / dur * 100) + "%";
+      els.trimInfo.innerHTML = "선택 구간 <b>" + fmtClockMs(r.start) + " – " + fmtClockMs(r.end) +
+        "</b> · " + (r.end - r.start).toFixed(1) + "초" +
+        (state.fps ? " · 약 " + Math.round((r.end - r.start) * state.fps).toLocaleString() + "프레임" : "") +
+        " · 구간 영상 저장은 이 구간만 저장합니다.";
+    } else {
+      els.trackTrim.style.display = "none";
+      els.trimInfo.innerHTML = "선택 구간이 올바르지 않아요. 시작 <b>" + fmtClockMs(r.start) +
+        "</b> · 종료 <b>" + fmtClockMs(r.end) +
+        "</b> — '여기부터'를 '여기까지'보다 앞에 지정해 주세요.";
+    }
   } else {
     els.trackTrim.style.display = "none";
     els.flagStart.style.display = "none";
@@ -2327,6 +2505,9 @@ function captureFrame(withInfo) {
       await permissionReady;
       saved = await writeBlobToSaveFolder(blob, "캡쳐", name);
     }
+    // Offered alongside a designated folder too, never instead of it:
+    // the folder copy above is already written either way.
+    var shareFile = shareableFile(blob, saved ? saved.name : name);
     var item = document.createElement("div");
     item.className = "cap-item";
     item.innerHTML = '<img alt="캡쳐한 프레임"><div class="cap-t">' +
@@ -2334,20 +2515,34 @@ function captureFrame(withInfo) {
       (withInfo ? " + 정보" : " 원본") + "</div>" +
       (saved ? '<div class="cap-saved">캡쳐 폴더에 저장됨</div>' : "") +
       '<a download="' + esc(saved ? saved.name : name) + '">' +
-      (saved ? "다운로드도 하기" : "PNG 저장") + "</a>";
+      (saved ? "다운로드도 하기" : shareFile ? "파일로 다운로드" : "PNG 저장") + "</a>";
     item.querySelector("img").src = url;
     var a = item.querySelector("a");
     a.href = url;
+    if (shareFile) item.insertBefore(makePhotosSave(shareFile, "이미지 저장"), a);
     els.captures.prepend(item);
-    if (!saved) a.click();   // no folder, or the write failed: browser download
-    toast(saved
-      ? "'" + saved.folder + "/캡쳐' 폴더에 저장했어요. " + saved.name +
-        " · 영상 부분은 원본 " + v.videoWidth + "×" + v.videoHeight + " 그대로입니다."
-      : folderState.saveHandle
-        ? "지정 폴더에 저장하지 못해 다운로드로 저장했어요."
-        : withInfo
-          ? "날짜시간·GPS·차량 정보를 포함해 캡쳐했어요. 영상 부분은 원본 " + v.videoWidth + "×" + v.videoHeight + " 그대로입니다."
-          : "원본 해상도 " + v.videoWidth + "×" + v.videoHeight + "로 캡쳐했어요.");
+    // Where the share sheet can take the file, that button is the save:
+    // no copy is also dropped into the download folder. Without it the
+    // browser download stays automatic, as before.
+    if (!saved && !shareFile) a.click();
+    if (shareFile && !saved) revealSaveAction(item);
+    var message;
+    if (saved) {
+      message = "'" + saved.folder + "/캡쳐' 폴더에 저장했어요. " + saved.name +
+        " · 영상 부분은 원본 " + v.videoWidth + "×" + v.videoHeight + " 그대로입니다." +
+        (shareFile ? " 사진첩에도 넣을 수 있어요." : "");
+    } else if (shareFile) {
+      message = (folderState.saveHandle ? "지정 폴더에 저장하지 못했어요. " : "") +
+        "'사진첩에 저장'을 누르고 공유창에서 '이미지 저장'을 선택하세요. " +
+        "영상 부분은 원본 " + v.videoWidth + "×" + v.videoHeight + " 그대로입니다.";
+    } else if (folderState.saveHandle) {
+      message = "지정 폴더에 저장하지 못해 다운로드로 저장했어요.";
+    } else {
+      message = withInfo
+        ? "날짜시간·GPS·차량 정보를 포함해 캡쳐했어요. 영상 부분은 원본 " + v.videoWidth + "×" + v.videoHeight + " 그대로입니다."
+        : "원본 해상도 " + v.videoWidth + "×" + v.videoHeight + "로 캡쳐했어요.";
+    }
+    toast(message);
   }, "image/png");
 }
 
@@ -2390,6 +2585,14 @@ async function exportClip() {
     return;
   }
   var r = trimRange();
+  if (!r.duration) { toast("영상이 아직 준비되지 않았어요."); return; }
+  if (!r.valid) {
+    toast(TRIM_INVALID_MSG);
+    els.exportMsg.textContent = TRIM_INVALID_MSG +
+      " (시작 " + fmtClockMs(r.start) + " · 종료 " + fmtClockMs(r.end) + ")";
+    updateTrimUI();
+    return;
+  }
   if (r.end - r.start < 0.2) { toast("선택 구간이 너무 짧아요."); return; }
 
   state.exporting = true;
@@ -2414,20 +2617,43 @@ async function exportClip() {
   // 50 Mbps that can itself overload the encoder and drop frames.
   var bitsPerSecond = Math.round(Math.max(12000000,
     Math.min(32000000, outWidth * outHeight * fps * 0.18)));
-  els.exportMsg.innerHTML = "저장 중… " + chanLabel(state.channel) + " 채널을 " +
+  var rangeText = fmtClockMs(r.start) + " – " + fmtClockMs(r.end) +
+    " (" + (r.end - r.start).toFixed(1) + "초)";
+  var savingMsg = "저장 중… 선택 구간 <b>" + rangeText + "</b>만 " + chanLabel(state.channel) + " 채널로 " +
     (outWidth === even(v.videoWidth) ? "원본 해상도 " : "") + outWidth + "×" + outVideoHeight +
     " 영상에 날짜시간·GPS·차량 정보를 아래에 새겨 " + (fmtFps(fps) || fps) +
     "fps로 실시간 녹화합니다. 선택 구간 길이만큼 시간이 걸리니 화면을 켠 채로 두세요.";
+  els.exportMsg.innerHTML = "시작점 <b>" + fmtClockMs(r.start) +
+    "</b>(으)로 이동 중… 이동이 끝나면 선택 구간 <b>" + rangeText + "</b>만 녹화합니다.";
 
   pauseAll();
 
-  await new Promise(function (resolve) {
-    var done = false;
-    var finish = function () { if (!done) { done = true; resolve(); } };
-    v.addEventListener("seeked", finish, { once: true });
-    setTimeout(finish, 2500);
-    try { v.currentTime = r.start; } catch (e) { finish(); }
-  });
+  /* Land on the start point before anything is recorded, waiting for the
+     real "seeked" event however long the decoder needs. Landing before
+     the start (a keyframe snap) is fine — the frame gate below records
+     nothing until playback reaches the start. Landing past it is not,
+     so retry from further back, and give up rather than save a clip
+     that is missing its beginning. */
+  var landed = null, seekTarget = r.start;
+  for (var attempt = 0; attempt < 3; attempt++) {
+    var seekOk = await seekVideoAndWait(v, seekTarget, 20000,
+      function () { return state.exportCancelled; });
+    if (state.exportCancelled) { finishExport("저장을 취소했습니다."); return; }
+    if (!seekOk) break;
+    landed = v.currentTime;
+    if (landed <= r.start + 0.05 || seekTarget <= 0) break;
+    seekTarget = Math.max(0, r.start - (attempt + 1) * 2);
+  }
+  if (landed === null) {
+    finishExport("시작점 " + fmtClockMs(r.start) +
+      "(으)로 이동하지 못해 저장을 중단했습니다. 영상을 다시 재생한 뒤 구간 저장을 다시 시도해 주세요.");
+    return;
+  }
+  if (landed > r.start + 0.5) {
+    finishExport("브라우저가 시작점 " + fmtClockMs(r.start) + "보다 뒤인 " + fmtClockMs(landed) +
+      "에서만 멈춰, 앞부분이 빠진 영상이 되지 않도록 저장을 중단했습니다. 시작점을 조금 앞으로 지정해 다시 시도해 주세요.");
+    return;
+  }
 
   var canvas = document.createElement("canvas");
   canvas.width = outWidth;
@@ -2435,10 +2661,14 @@ async function exportClip() {
   var ctx = canvas.getContext("2d", { alpha: false });
   function paint(t, forceDash) {
     ctx.drawImage(v, 0, 0, outWidth, outVideoHeight);
+    /* t is the frame's absolute media time, so the burned-in date/time
+       (segment base + t), GPS and vehicle data (seiAt(t)) always belong
+       to the picture above them — starting at the start point, not at
+       the beginning of the clip. */
     dash.update(t, forceDash);   // throttled inside: 0.25 s / visible change
     ctx.drawImage(dash.canvas, 0, outVideoHeight);
   }
-  paint(r.start, true);
+  paint(v.currentTime, true);   // canvas content only; nothing records yet
 
   var stream, track, manual = false;
   try {
@@ -2476,44 +2706,114 @@ async function exportClip() {
       els.exportMsg.textContent = "지정 폴더에 저장하는 중…";
       saved = await writeBlobToSaveFolder(blob, "편집본", name);
     }
+    // The recorded Blob itself, as a File for the share sheet. Offered
+    // alongside a designated folder too: that copy is already written.
+    var shareFile = shareableFile(blob, saved ? saved.name : name);
     els.exportMsg.innerHTML =
       (saved
         ? "<b>" + esc(saved.folder) + " / 편집본 / " + esc(saved.name) + "</b>에 저장했습니다 · "
-        : '<a href="' + url + '" download="' + esc(name) + '">' + esc(name) + " 저장</a> · ") +
-      (blob.size / 1048576).toFixed(1) + "MB<br>" +
+        : shareFile
+          ? "<b>구간 영상이 준비됐어요</b> · "
+          : '<a href="' + url + '" download="' + esc(name) + '">' + esc(name) + " 저장</a> · ") +
+      (blob.size / 1048576).toFixed(1) + "MB · 선택 구간 " + rangeText +
+      (shareFile ? '<div class="photos-slot"></div>' : "<br>") +
       (!saved && folderState.saveHandle
-        ? "지정 폴더에 저장하지 못해 브라우저 다운로드로 저장합니다. " : "") +
+        ? shareFile
+          ? "지정 폴더에 저장하지 못했어요. 사진첩에 저장하거나 파일로 다운로드하세요. "
+          : "지정 폴더에 저장하지 못해 브라우저 다운로드로 저장합니다. "
+        : "") +
       outWidth + "×" + outVideoHeight + " 영상 아래에 녹화 날짜시간·GPS 좌표·속도·기어·조향각 등 차량 정보가 함께 새겨져 있습니다. " +
       "브라우저가 다시 인코딩한 파일이라 원본보다 화질이 조금 떨어질 수 있고, 끊겨 보이면 저장 해상도를 1920px나 1280px로 낮춰 다시 저장해 보세요. " +
       "번호판 판독이 목적이면 캡쳐 PNG나 원본 파일을 함께 보관하세요." +
       (saved
         ? '<br><a href="' + url + '" download="' + esc(saved.name) + '">다운로드도 하기</a>'
-        : "");
+        : shareFile
+          ? '<br><a href="' + url + '" download="' + esc(name) + '">파일로 다운로드</a>'
+          : "");
+    if (shareFile) {
+      var slot = els.exportMsg.querySelector(".photos-slot");
+      if (slot) slot.appendChild(makePhotosSave(shareFile, "비디오 저장"));
+    }
     finishExport(null, true);
-    if (!saved) {
+    // With a share button on screen the clip is not also dropped into
+    // the download folder; without one the download stays automatic.
+    if (!saved && !shareFile) {
       var a = els.exportMsg.querySelector("a");
       if (a) a.click();
+    } else if (shareFile && !saved) {
+      revealSaveAction(els.exportMsg);
     }
   });
 
-  var stopped = false, frameCallbackId = null, watchTimer = null, lastProgress = 0;
-  function stopRecording() {
-    if (stopped) return;
-    stopped = true;
+  var stopped = false, recording = false, frameCallbackId = null,
+      watchTimer = null, lastProgress = 0;
+  function teardown() {
     if (watchTimer) clearInterval(watchTimer);
     if (frameCallbackId !== null && v.cancelVideoFrameCallback) {
       try { v.cancelVideoFrameCallback(frameCallbackId); } catch (e) {}
     }
     v.removeEventListener("ended", stopRecording);
+  }
+  function stopRecording() {
+    if (stopped) return;
+    stopped = true;
+    teardown();
+    if (!recording) {
+      // Cancelled or ended before the start point was ever reached: the
+      // recorder never started, so no "stop" event is coming.
+      pauseAll();
+      finishExport(state.exportCancelled ? "저장을 취소했습니다." :
+        "선택 구간을 녹화하지 못했습니다. 영상을 다시 재생한 뒤 구간 저장을 다시 시도해 주세요.");
+      return;
+    }
     try { if (recorder.state !== "inactive") recorder.stop(); } catch (e) {}
   }
-  function pastEnd(t) { return state.exportCancelled || v.ended || t >= r.end - 0.001; }
+  /* The recorder starts on the first frame inside the range, never
+     before it, so the saved file's own timeline begins at the start
+     point even when the seek landed earlier and playback had to run
+     up to it. */
+  function beginRecording() {
+    if (recording) return true;
+    try {
+      recorder.start(1000);
+    } catch (e) {
+      stopped = true;
+      teardown();
+      pauseAll();
+      finishExport("이 해상도로는 영상 저장을 시작하지 못했습니다. 저장 해상도를 1920px나 1280px로 낮춰 다시 시도해 보세요.");
+      return false;
+    }
+    recording = true;
+    els.exportMsg.innerHTML = savingMsg;
+    return true;
+  }
   function reportProgress(t) {
     var now = performance.now();
     if (now - lastProgress < 250) return;   // DOM writes compete with encoding
     lastProgress = now;
     els.exportBar.style.width =
       Math.max(0, Math.min(100, (t - r.start) / (r.end - r.start) * 100)) + "%";
+  }
+  /* One presented frame, gated by its absolute media time: before the
+     start it is dropped unpainted, past the end it stops the recording
+     unpainted, inside it is painted with the dashboard for that same
+     instant (forced on the first kept frame, so the strip opens on the
+     start point's date/time, GPS and vehicle data).
+     Returns false when no further frames are wanted. */
+  function handleFrame(t) {
+    if (state.exportCancelled) { stopRecording(); return false; }
+    var decision = exportFrameDecision(t, r, fps);
+    if (decision === "wait") return true;
+    if (decision === "stop") {
+      els.exportBar.style.width = "100%";
+      stopRecording();
+      return false;
+    }
+    paint(t, !recording);
+    if (!beginRecording()) return false;
+    if (manual && track) track.requestFrame();
+    reportProgress(t);
+    return true;
   }
   // Paint only when the decoder presents a new frame, stamped with that
   // frame's own media time — never on a display refresh that has no new
@@ -2522,42 +2822,38 @@ async function exportClip() {
     frameCallbackId = null;
     if (stopped) return;
     var t = metadata && isFinite(metadata.mediaTime) ? metadata.mediaTime : v.currentTime;
-    paint(t, false);
-    if (manual && track) track.requestFrame();
-    reportProgress(t);
-    if (pastEnd(t)) { els.exportBar.style.width = "100%"; stopRecording(); return; }
-    frameCallbackId = v.requestVideoFrameCallback(onFrame);
+    if (handleFrame(t)) frameCallbackId = v.requestVideoFrameCallback(onFrame);
   }
   function onAnimationFrame() {
     if (stopped) return;
-    var t = v.currentTime;
-    paint(t, false);
-    reportProgress(t);
-    if (pastEnd(t)) { els.exportBar.style.width = "100%"; stopRecording(); return; }
-    requestAnimationFrame(onAnimationFrame);
+    if (handleFrame(v.currentTime)) requestAnimationFrame(onAnimationFrame);
   }
 
   v.playbackRate = 1;
   v.addEventListener("ended", stopRecording);
-  try {
-    recorder.start(1000);
-  } catch (e) {
-    v.removeEventListener("ended", stopRecording);
-    finishExport("이 해상도로는 영상 저장을 시작하지 못했습니다. 저장 해상도를 1920px나 1280px로 낮춰 다시 시도해 보세요.");
-    return;
-  }
-  if (manual && track) track.requestFrame();
   if (v.requestVideoFrameCallback) frameCallbackId = v.requestVideoFrameCallback(onFrame);
   else requestAnimationFrame(onAnimationFrame);
   // The last frame's media time is before the clip end, and a cancel or a
   // stalled frame callback produces no frame at all — catch those here
-  // instead of hanging.
+  // instead of hanging. The deadline counts from where the seek actually
+  // landed, so a keyframe snap that left a run-up to the start point is
+  // not mistaken for a stall.
   var startedAt = Date.now();
+  var deadlineMs = (r.end - Math.min(landed, r.start)) * 1000 + 30000;
   watchTimer = setInterval(function () {
     if (state.exportCancelled || v.ended || v.currentTime >= r.end + 0.25 ||
-        Date.now() - startedAt > (r.end - r.start) * 1000 + 30000) stopRecording();
+        Date.now() - startedAt > deadlineMs) stopRecording();
   }, 250);
-  try { await v.play(); } catch (e) {}
+  try {
+    await v.play();
+  } catch (e) {
+    if (!stopped) {
+      stopped = true;
+      teardown();
+      pauseAll();
+      finishExport("재생을 시작하지 못해 구간 저장을 중단했습니다. 영상을 한 번 재생한 뒤 다시 시도해 주세요.");
+    }
+  }
 }
 
 function finishExport(msg, keepMsg) {
@@ -2585,7 +2881,8 @@ function loop() {
 
   // Trim repeat + quad drift correction
   if (!v.paused && !state.exporting) {
-    if (state.trimLoop && state.trimEnd !== null && t >= state.trimEnd) {
+    if (state.trimLoop && state.trimEnd !== null &&
+        state.trimEnd > (state.trimStart || 0) && t >= state.trimEnd) {
       seekTo(state.trimStart || 0);
       return;
     }
@@ -2715,17 +3012,24 @@ $("fsBtn").addEventListener("click", function () {
   }
 });
 
+/* A backwards pair is kept and called out, never silently repaired by
+   dropping one end — dropping the start is exactly how a clip ends up
+   saved from the beginning. */
+function warnIfTrimInvalid() {
+  var r = trimRange();
+  if (r.duration && r.explicit && !r.valid) toast(TRIM_INVALID_MSG);
+}
 els.trimStartBtn.addEventListener("click", function () {
   var v = activeVideo(); if (!v) return;
   state.trimStart = v.currentTime;
-  if (state.trimEnd !== null && state.trimEnd <= state.trimStart) state.trimEnd = null;
   updateTrimUI();
+  warnIfTrimInvalid();
 });
 els.trimEndBtn.addEventListener("click", function () {
   var v = activeVideo(); if (!v) return;
   state.trimEnd = v.currentTime;
-  if (state.trimStart !== null && state.trimStart >= state.trimEnd) state.trimStart = null;
   updateTrimUI();
+  warnIfTrimInvalid();
 });
 $("trimClearBtn").addEventListener("click", function () {
   state.trimStart = null; state.trimEnd = null; state.trimLoop = false;
@@ -2733,6 +3037,10 @@ $("trimClearBtn").addEventListener("click", function () {
   updateTrimUI();
 });
 els.trimLoopBtn.addEventListener("click", function () {
+  if (!state.trimLoop) {
+    var check = trimRange();
+    if (check.duration && check.explicit && !check.valid) { toast(TRIM_INVALID_MSG); return; }
+  }
   state.trimLoop = !state.trimLoop;
   els.trimLoopBtn.setAttribute("aria-pressed", String(state.trimLoop));
   if (state.trimLoop) {
