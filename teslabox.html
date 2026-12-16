@@ -34,7 +34,7 @@
   button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
   button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
   [hidden]{display:none!important}
-  main{max-width:1080px;margin:0 auto;padding:14px 14px 40px}
+  main{max-width:1080px;margin:0 auto;padding:10px 12px 32px}
 
   /* ---------- empty state ---------- */
   .dropzone{
@@ -64,23 +64,9 @@
   .spec-row span{font-size:13px;color:var(--muted);border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:999px}
   .spec-row b{color:var(--text);font-weight:600}
 
-  .help{margin-top:26px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px}
-  .help h2{font-size:16px;margin:0 0 14px}
-  .help ol{margin:0;padding:0;list-style:none;counter-reset:step}
-  .help li{counter-increment:step;display:flex;gap:13px;padding:9px 0;color:#cfcfd9;font-size:14.5px}
-  .help li+li{border-top:1px solid #1f1f27}
-  .help li::before{
-    content:counter(step);flex:0 0 24px;width:24px;height:24px;border-radius:50%;
-    background:var(--panel-2);border:1px solid var(--line);color:var(--muted);
-    font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;
-  }
-  .help code{font-family:var(--mono);font-size:12.5px;color:#c9c9d4;background:var(--panel-2);padding:1px 5px;border-radius:5px}
-  .help .note{margin:14px 0 0;font-size:13px;color:var(--faint)}
-  details.help summary{cursor:pointer;font-weight:700;font-size:15px;min-height:32px;display:flex;align-items:center}
-  details.help[open] summary{margin-bottom:8px}
 
   /* ---------- viewer top bar ---------- */
-  .topbar{display:flex;align-items:center;gap:10px;padding:2px 2px 12px}
+  .topbar{display:flex;align-items:center;gap:8px;padding:0 0 8px}
   .topbar .seg-title{flex:1;min-width:0}
   .seg-title .when{font-family:var(--mono);font-size:16.5px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .seg-title .what{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -96,14 +82,18 @@
   /* ---------- stage ---------- */
   .stage{
     position:relative;background:#000;border-radius:14px 14px 0 0;overflow:hidden;
-    aspect-ratio:4/3;max-height:74vh;margin:0 auto;width:100%;
+    aspect-ratio:4/3;margin:0 auto;width:100%;
+    /* Gestures on the picture zoom the picture only, never the page. */
+    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   }
+  .stage.zoomed{cursor:grab}
+  .stage.panning{cursor:grabbing}
   .stage.quad{aspect-ratio:4/3}
-  .videos{position:absolute;inset:0}
+  .videos{position:absolute;inset:0;transform-origin:0 0;will-change:transform;pointer-events:none}
   .stage.quad .videos{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;background:#1c1c22}
   .cell{position:relative;background:#000;width:100%;height:100%}
   .stage:not(.quad) .cell{position:absolute;inset:0}
-  .cell video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+  .cell video{width:100%;height:100%;object-fit:contain;display:block;background:#000;-webkit-user-drag:none}
   .cell .cell-label{
     position:absolute;left:10px;bottom:10px;font-size:12px;font-weight:700;letter-spacing:.04em;
     background:rgba(0,0,0,.66);color:#fff;padding:3px 9px;border-radius:7px;display:none;pointer-events:none;
@@ -125,7 +115,7 @@
   .stage.quad .chan-badge{display:none}
   .big-play{
     position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;
-    background:rgba(0,0,0,.18);width:100%;
+    background:rgba(0,0,0,.18);width:100%;touch-action:none;
   }
   .big-play .disc{
     width:74px;height:74px;border-radius:50%;background:rgba(10,10,14,.72);
@@ -133,24 +123,46 @@
     backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
   }
 
+  /* ---------- video-only zoom controls (stay put while the picture zooms) ---------- */
+  .zoom-bar{
+    position:absolute;right:10px;bottom:10px;z-index:8;display:flex;align-items:center;gap:2px;
+    background:rgba(10,10,14,.78);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:3px;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  }
+  .zoom-bar button{
+    min-height:38px;min-width:38px;padding:0 8px;border-radius:999px;font-size:19px;font-weight:700;
+    color:#fff;display:flex;align-items:center;justify-content:center;line-height:1;
+  }
+  .zoom-bar button:active{background:rgba(255,255,255,.16)}
+  .zoom-bar button:disabled{opacity:.38;cursor:default}
+  .zoom-bar .zoom-reset{font-size:12.5px;padding:0 11px;color:#d8d8e0}
+  .zoom-scale{font-family:var(--mono);font-size:12.5px;min-width:42px;text-align:center;font-variant-numeric:tabular-nums;color:#fff}
+
   /* ---------- dashboard (Tesla app style) ---------- */
   .dash{
     background:#000;border:1px solid #1b1b21;border-top:0;
-    border-radius:0 0 14px 14px;margin:0 auto;padding:20px 20px 18px;
-    display:flex;justify-content:space-between;gap:18px;width:100%;
+    border-radius:0 0 14px 14px;margin:0 auto;padding:12px 18px 11px;
+    display:flex;justify-content:space-between;gap:14px;width:100%;
   }
-  .stage-wrap{border-radius:14px}
-  .dash-left{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;padding:6px 0 2px}
+  .stage-wrap{
+    border-radius:14px;margin:0 auto;
+    width:min(100%,calc(54vh * var(--ar,1.3333)));
+    width:min(100%,calc(54dvh * var(--ar,1.3333)));
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    .stage-wrap{width:min(100%,calc(80vh * var(--ar,1.3333)));width:min(100%,calc(80dvh * var(--ar,1.3333)))}
+  }
+  .dash-left{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;padding:2px 0 0}
   .blinkers{display:flex;gap:22px;align-items:center}
   .blinkers svg{color:#2c2c34;transition:color .08s}
   .blinkers svg.on{color:var(--green)}
-  .readouts{font-size:12.5px;color:var(--faint);line-height:1.75;font-variant-numeric:tabular-nums}
+  .readouts{font-size:12.5px;color:var(--faint);line-height:1.55;font-variant-numeric:tabular-nums}
   .readouts b{color:#b9b9c4;font-weight:600}
   .readouts .gps{font-family:var(--mono);font-size:11px;letter-spacing:-.02em;white-space:nowrap}
   .dash-right{flex:0 0 auto;width:min(348px,68%)}
   .speed-row{display:flex;align-items:center;justify-content:flex-end;gap:14px}
   .speed{display:flex;align-items:baseline;gap:7px}
-  .speed .num{font-size:62px;line-height:1;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;min-width:1.6ch;text-align:right}
+  .speed .num{font-size:52px;line-height:1;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;min-width:1.6ch;text-align:right}
   .speed .unit{color:var(--muted);font-size:15px}
   .badges{display:flex;flex-direction:column;gap:5px}
   .badge{
@@ -159,31 +171,32 @@
   }
   .badge.on{background:var(--green);color:#04150b}
   .gear{
-    width:54px;height:54px;flex:0 0 54px;border-radius:50%;border:2.5px solid var(--green);
-    color:var(--green);font-size:25px;font-weight:700;display:flex;align-items:center;justify-content:center;
+    width:48px;height:48px;flex:0 0 48px;border-radius:50%;border:2.5px solid var(--green);
+    color:var(--green);font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center;
   }
   .gear.none{border-color:#33333e;color:#55555f}
   .gear.reverse{border-color:var(--yellow);color:var(--yellow)}
-  .dash-rule{height:1px;background:#23232b;margin:15px 0 13px}
+  .dash-rule{height:1px;background:#23232b;margin:9px 0}
   .pedal-row{display:flex;align-items:center;gap:16px}
-  .wheel{flex:0 0 42px;width:42px;height:42px;color:var(--red)}
+  .wheel{flex:0 0 36px;width:36px;height:36px;color:var(--red)}
   .wheel.ap{color:var(--green)}
   .wheel svg{width:100%;height:100%;display:block;will-change:transform}
-  .pedals{flex:1;display:flex;flex-direction:column;gap:7px}
+  .pedals{flex:1;display:flex;flex-direction:column;gap:5px}
   .pedal{display:flex;align-items:center;gap:11px;font-size:13px}
   .pedal .k{color:var(--muted);font-weight:600;letter-spacing:.05em;width:34px;font-size:12.5px}
   .acc-track{flex:1;height:6px;border-radius:3px;background:#26262e;overflow:hidden}
   .acc-fill{height:100%;width:0%;background:var(--green);border-radius:3px}
   .brk{font-weight:800;letter-spacing:.05em;color:#8e8e9a;font-size:13px}
   .brk.on{color:var(--red)}
-  .ap-state{font-size:12px;color:var(--faint);text-align:right;margin-top:9px;min-height:17px}
+  .ap-state{font-size:12px;color:var(--faint);text-align:right;margin-top:5px}
+  .ap-state:empty{display:none}
   .ap-state b{color:var(--green);font-weight:700}
-  .dash-msg{font-size:12.5px;color:var(--faint);margin-top:9px;text-align:right}
+  .dash-msg{font-size:12.5px;color:var(--faint);margin-top:5px;text-align:right}
   .dash-msg:empty{display:none}
 
   /* ---------- timeline ---------- */
-  .timeline{padding:18px 2px 2px}
-  .slider-wrap{position:relative;height:36px;display:flex;align-items:center}
+  .timeline{padding:8px 2px 0}
+  .slider-wrap{position:relative;height:34px;display:flex;align-items:center}
   .track-base{position:absolute;left:0;right:0;top:50%;height:6px;transform:translateY(-50%);background:#2a2a33;border-radius:3px}
   .track-trim{position:absolute;top:50%;height:6px;transform:translateY(-50%);background:rgba(232,33,39,.55);border-radius:3px;display:none}
   .track-played{position:absolute;left:0;top:50%;height:6px;transform:translateY(-50%);background:#e8e8ee;border-radius:3px;width:0}
@@ -204,30 +217,30 @@
   .time-row .frame{color:var(--faint);font-size:12px}
 
   /* ---------- transport ---------- */
-  .transport{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 0 4px}
+  .transport{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 0 2px}
   .t-btn{
-    width:52px;height:52px;flex:0 0 52px;border-radius:50%;display:flex;flex-direction:column;
+    width:48px;height:48px;flex:0 0 48px;border-radius:50%;display:flex;flex-direction:column;
     align-items:center;justify-content:center;color:#dcdce4;position:relative;
   }
   .t-btn:active{background:var(--panel-2)}
   .t-btn .cap{font-size:9.5px;font-weight:700;color:var(--muted);margin-top:-3px;letter-spacing:.02em}
   .play-btn{
-    width:68px;height:68px;flex:0 0 68px;border-radius:50%;background:#f4f4f7;color:#0c0c0f;
+    width:60px;height:60px;flex:0 0 60px;border-radius:50%;background:#f4f4f7;color:#0c0c0f;
     display:flex;align-items:center;justify-content:center;margin:0 6px;
   }
   .play-btn:active{background:#d9d9e1}
   .transport .spacer{flex:1}
-  .rate-row{display:flex;align-items:center;gap:8px;padding:10px 2px 2px;flex-wrap:wrap}
+  .rate-row{display:flex;align-items:center;gap:6px;padding:7px 2px 0;flex-wrap:wrap}
   .rate-row .lbl{font-size:12.5px;color:var(--faint);font-weight:600}
   .seg-ctl{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
-  .seg-ctl button{min-height:38px;padding:0 13px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+  .seg-ctl button{min-height:34px;padding:0 10px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
   .seg-ctl button[aria-pressed=true]{background:#33333e;color:#fff}
   .rate-row .right{margin-left:auto;display:flex;gap:8px}
 
   /* ---------- channels ---------- */
-  .channels{display:flex;gap:8px;padding:14px 0 2px;flex-wrap:wrap}
+  .channels{display:flex;gap:7px;padding:10px 0 0;flex-wrap:wrap}
   .chan-btn{
-    flex:1 1 0;min-width:68px;min-height:52px;border-radius:13px;background:var(--panel);
+    flex:1 1 0;min-width:62px;min-height:46px;border-radius:13px;background:var(--panel);
     border:1px solid var(--line);font-weight:700;font-size:15px;color:var(--muted);
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.25;padding:5px 2px;
   }
@@ -238,14 +251,14 @@
   .chan-btn.quad-btn[aria-pressed=true]{background:var(--green-dim);color:var(--green);border-color:#245c3c}
 
   /* ---------- panels ---------- */
-  .panels{display:grid;grid-template-columns:1fr;gap:14px;margin-top:18px}
+  .panels{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
   .panel h2{font-size:15px;margin:0 0 4px}
   .panel .desc{font-size:13px;color:var(--muted);margin:0 0 14px}
   .btn-row{display:flex;gap:8px;flex-wrap:wrap}
   .btn{
-    display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;
-    padding:0 16px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:46px;
+    padding:0 12px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);
     font-weight:700;font-size:14.5px;color:var(--text);
   }
   .btn:active{background:#26262f}
@@ -255,16 +268,16 @@
   .btn .t{font-family:var(--mono);font-size:12.5px;color:var(--muted);font-weight:600}
   .btn.set{border-color:rgba(232,33,39,.6)}
   .btn.set .t{color:#ff7a7e}
-  .trim-info{font-size:13.5px;color:var(--muted);margin:13px 0 0;font-variant-numeric:tabular-nums}
+  .trim-info{font-size:12.5px;color:var(--muted);margin:8px 0 0;font-variant-numeric:tabular-nums}
   .trim-info b{color:var(--text)}
   .export-msg{font-size:13px;color:var(--muted);margin-top:12px;line-height:1.65}
   .export-msg:empty{display:none}
   .export-msg a{color:var(--blue);font-weight:700}
-  .progress{height:8px;background:#26262e;border-radius:4px;overflow:hidden;margin-top:14px}
+  .progress{height:8px;background:#26262e;border-radius:4px;overflow:hidden;margin-top:10px}
   .progress i{display:block;height:100%;width:0%;background:var(--red);border-radius:4px;transition:width .2s}
-  .export-options{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .export-options{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:10px}
   .export-options .lbl{font-size:12.5px;color:var(--faint);font-weight:600}
-  .export-hint{font-size:12.5px;color:var(--faint);line-height:1.65;margin:10px 0 0}
+  .export-hint{font-size:12px;color:var(--faint);line-height:1.55;margin:8px 0 0}
 
   .seg-list{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto}
   .seg-item{
@@ -286,9 +299,40 @@
   .cap-item a{display:block;font-size:12px;color:var(--blue);font-weight:700;text-decoration:none;padding:7px 2px 2px;min-height:32px}
   .cap-item .cap-t{font-family:var(--mono);font-size:11px;color:var(--faint);padding:0 2px}
 
-  .meta-line{font-size:12.5px;color:var(--faint);margin-top:16px;line-height:1.8;word-break:break-all}
+  .meta-line{font-size:12.5px;color:var(--faint);margin-top:12px;line-height:1.8;word-break:break-all}
   .meta-line b{color:var(--muted);font-weight:600}
   .meta-line .mono{font-family:var(--mono);font-size:11.5px}
+
+  /* ---------- control deck: playback + trim/capture/export, right under the video ---------- */
+  .deck{display:block}
+  .deck-play{min-width:0}
+  #editPanel{margin-top:12px;padding:12px}
+  .rate-row .btn-ghost{min-height:38px;padding:0 11px;font-size:13.5px}
+  .rate-row .icon-btn{width:40px;flex:0 0 40px;padding:0}
+  .action-grid{display:grid;gap:7px}
+  .trim-grid{grid-template-columns:1.3fr 1.3fr .95fr .75fr}
+  .capture-grid{grid-template-columns:1.15fr .95fr 1.1fr;margin-top:7px}
+  .action-grid .btn{min-width:0;padding:0 7px;font-size:13.5px;white-space:nowrap}
+  .action-grid .btn .t{font-size:11.5px}
+  .action-grid .btn .t:empty{display:none}
+  /* The picked time sits under the label, so the row never overflows. */
+  .trim-grid .btn{flex-direction:column;gap:1px;line-height:1.15}
+  .action-grid .btn svg{flex:0 0 auto}
+  .export-options .btn{min-height:38px;font-size:13px}
+  @media (min-width:900px){
+    .deck{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+    #editPanel{margin-top:8px}
+  }
+  @media (max-width:480px){
+    .rate-row .lbl{display:none}
+    .seg-ctl button{padding:0 7px;font-size:12.5px}
+    .rate-row .btn-ghost{padding:0 9px}
+    .rate-row .right{gap:6px}
+    .rate-row .icon-btn{width:38px;flex-basis:38px;padding:0}
+    .chan-btn{min-width:58px}
+    .action-grid .btn{font-size:13px;gap:5px}
+    .capture-grid .btn svg{display:none}
+  }
 
   .toast{
     position:fixed;left:50%;transform:translate(-50%,16px);z-index:50;
@@ -300,20 +344,19 @@
   .toast.show{opacity:1;transform:translate(-50%,0)}
 
   @media (min-width:820px){
-    main{padding:20px 20px 48px}
-    .panels{grid-template-columns:1.15fr .85fr;align-items:start}
-    .panels.single{grid-template-columns:1fr}
-    .speed .num{font-size:72px}
-    .dash{padding:24px 28px 22px}
+    main{padding:14px 20px 36px}
+    .speed .num{font-size:58px}
+    .dash{padding:14px 22px 12px}
     .dropzone{padding:72px 24px 60px}
     .dropzone h1{font-size:27px}
   }
   @media (max-width:420px){
-    .speed .num{font-size:52px}
-    .gear{width:48px;height:48px;flex-basis:48px;font-size:22px}
-    .dash{padding:18px 15px 15px;gap:10px}
+    .speed .num{font-size:46px}
+    .gear{width:44px;height:44px;flex-basis:44px;font-size:20px}
+    .dash{padding:10px 12px 9px;gap:10px}
+    .wheel{flex-basis:34px;width:34px;height:34px}
     .readouts .gps{white-space:normal;font-size:10.5px;line-height:1.55}
-    .t-btn{width:48px;flex-basis:48px}
+    .t-btn{width:46px;flex-basis:46px}
     .transport{gap:2px}
   }
   @media (prefers-reduced-motion:reduce){
@@ -340,19 +383,10 @@
         <span><b>원본 프레임</b> 그대로</span>
         <span>속도 · 기어 · 조향각 표시</span>
         <span>프레임 캡쳐 PNG</span>
+        <span><b>영상만</b> 핀치 줌</span>
       </div>
     </div>
 
-    <div class="help">
-      <h2>아이폰에서 쓰는 법</h2>
-      <ol>
-        <li><span>테슬라 USB를 아이폰에 연결합니다. (USB-C 또는 Lightning 어댑터)</span></li>
-        <li><span>위 <b>영상 파일 선택</b>을 누르면 파일 앱이 열립니다. 왼쪽에서 USB를 고르고 <code>TeslaCam</code> → <code>SavedClips</code>나 <code>RecentClips</code>로 들어갑니다.</span></li>
-        <li><span>오른쪽 위 <b>선택</b>을 눌러 같은 시간대의 <code>-front</code> <code>-back</code> <code>-left_repeater</code> <code>-right_repeater</code> 파일을 모두 고른 뒤 엽니다. 앞뒤 시간대까지 함께 고르면 구간 목록에서 이어 볼 수 있어요.</span></li>
-        <li><span>자주 쓴다면 Safari 공유 버튼 → <b>홈 화면에 추가</b>를 해 두세요. 앱처럼 바로 열립니다.</span></li>
-      </ol>
-      <p class="note">속도·기어 같은 차량 정보는 펌웨어 2025.44.25 이상, HW3 이상 차량에서 녹화된 영상에 들어 있습니다. 그보다 오래된 영상은 영상만 재생됩니다.</p>
-    </div>
   </section>
 
   <!-- ======== 뷰어 ======== -->
@@ -381,6 +415,12 @@
             <svg width="30" height="30" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.5-6.86a1.03 1.03 0 0 0 0-1.76L9.56 4.26A1.03 1.03 0 0 0 8 5.14z"/></svg>
           </span>
         </button>
+        <div class="zoom-bar" id="zoomBar" role="group" aria-label="영상 확대">
+          <button type="button" id="zoomOut" aria-label="영상 축소">−</button>
+          <span class="zoom-scale" id="zoomScale">1.0×</span>
+          <button type="button" id="zoomIn" aria-label="영상 확대">+</button>
+          <button type="button" class="zoom-reset" id="zoomReset">초기화</button>
+        </div>
       </div>
 
       <div class="dash" id="dash">
@@ -440,6 +480,8 @@
       </div>
     </div>
 
+    <div class="deck">
+      <div class="deck-play">
     <div class="transport">
       <button class="t-btn" id="back10" type="button" aria-label="10초 뒤로">
         <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.5A8.5 8.5 0 1 1 3.6 14"/><path d="M3.5 4.5v5h5"/></svg>
@@ -467,8 +509,8 @@
       <span class="lbl">배속</span>
       <div class="seg-ctl" id="rateCtl" role="group" aria-label="재생 배속"></div>
       <div class="right">
-        <button class="btn-ghost" id="gpsBtn" type="button" aria-pressed="true">GPS 표시</button>
-        <button class="btn-ghost" id="continuousBtn" type="button" aria-pressed="true">연속 재생</button>
+        <button class="btn-ghost" id="gpsBtn" type="button" aria-pressed="true" aria-label="GPS 표시" title="GPS 표시">GPS</button>
+        <button class="btn-ghost" id="continuousBtn" type="button" aria-pressed="true" aria-label="연속 재생" title="연속 재생">연속</button>
         <button class="btn-ghost icon-btn" id="fsBtn" type="button" aria-label="전체화면">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
         </button>
@@ -476,41 +518,41 @@
     </div>
 
     <div class="channels" id="channels" role="group" aria-label="카메라 채널"></div>
+      </div>
 
-    <div class="panels" id="panels">
-      <div class="panel" id="editPanel">
-        <h2>구간 편집 · 캡쳐</h2>
-        <p class="desc">필요한 장면까지 재생한 뒤 시작과 끝을 찍어 주세요. 정보 포함 캡쳐와 구간 영상에는 영상 아래에 녹화 날짜시간·GPS 좌표·속도·기어·조향각 등 차량 정보가 함께 새겨집니다. 캡쳐의 영상 부분은 원본 해상도 그대로라 번호판 확인에 그대로 쓸 수 있습니다.</p>
-        <div class="btn-row">
+      <div class="panel" id="editPanel" aria-label="구간 편집 · 캡쳐">
+        <div class="action-grid trim-grid">
           <button class="btn" id="trimStartBtn" type="button">여기부터 <span class="t" id="trimStartT"></span></button>
           <button class="btn" id="trimEndBtn" type="button">여기까지 <span class="t" id="trimEndT"></span></button>
-          <button class="btn" id="trimClearBtn" type="button">초기화</button>
           <button class="btn" id="trimLoopBtn" type="button" aria-pressed="false">구간 반복</button>
+          <button class="btn" id="trimClearBtn" type="button">초기화</button>
+        </div>
+        <div class="action-grid capture-grid">
+          <button class="btn red" id="captureBtn" type="button">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h2.5l1.8-2.5h7.4L17.5 8H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.6"/></svg>
+            정보 포함 캡쳐
+          </button>
+          <button class="btn" id="captureRawBtn" type="button">원본만 캡쳐</button>
+          <button class="btn" id="exportBtn" type="button">구간 영상 저장</button>
         </div>
         <p class="trim-info" id="trimInfo"></p>
         <div class="export-options">
-          <span class="lbl">영상 저장 해상도</span>
+          <span class="lbl">저장 해상도</span>
           <div class="seg-ctl" id="exportResCtl" role="group" aria-label="영상 저장 해상도">
             <button type="button" data-width="0" aria-pressed="true">원본</button>
             <button type="button" data-width="1920" aria-pressed="false">1920px</button>
             <button type="button" data-width="1280" aria-pressed="false">1280px</button>
           </div>
-        </div>
-        <p class="export-hint">영상 저장은 실시간으로 재생하며 녹화하는 방식이라 선택 구간 길이만큼 시간이 걸립니다. 저장한 영상이 끊기면 1920px나 1280px로 낮춰 다시 저장해 보세요. 해상도 선택은 영상 저장에만 적용되고, 캡쳐는 늘 원본 해상도입니다.</p>
-        <div class="btn-row" style="margin-top:14px">
-          <button class="btn red" id="captureBtn" type="button">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h2.5l1.8-2.5h7.4L17.5 8H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.6"/></svg>
-            정보 포함 캡쳐
-          </button>
-          <button class="btn" id="captureRawBtn" type="button">원본만 캡쳐</button>
-          <button class="btn" id="exportBtn" type="button">선택 구간 영상 저장</button>
           <button class="btn" id="exportCancelBtn" type="button" hidden>저장 취소</button>
         </div>
+        <p class="export-hint">핀치·더블탭·마우스 휠을 쓰면 화면 전체가 아니라 영상 부분만 확대됩니다. 구간 영상은 실시간 녹화라 선택한 길이만큼 걸리고, 끊기면 해상도를 낮춰 보세요. 캡쳐는 늘 원본 해상도입니다.</p>
         <div class="progress" id="exportProgress" hidden><i id="exportBar"></i></div>
         <div class="export-msg" id="exportMsg"></div>
         <div class="captures" id="captures"></div>
       </div>
+    </div>
 
+    <div class="panels" id="panels">
       <div class="panel" id="segPanel" hidden>
         <h2>녹화 구간</h2>
         <p class="desc" id="segDesc"></p>
@@ -520,15 +562,6 @@
 
     <div class="meta-line" id="metaLine"></div>
 
-    <details class="help">
-      <summary>사용 팁</summary>
-      <ol>
-        <li><span>화면은 합치지 않고 한 채널만 크게 보여줍니다. 영상을 <b>원본 해상도·원본 프레임 그대로</b> 재생하니, 일시정지하고 손가락으로 확대하면 번호판을 읽기 좋아요.</span></li>
-        <li><span>번호판이 가장 선명한 순간은 <b>1프레임</b> 버튼으로 앞뒤 프레임을 넘겨보며 찾은 뒤 캡쳐하세요.</span></li>
-        <li><span><b>2×2</b>를 누르면 네 채널을 동시에 볼 수 있습니다. 각 화면이 작아지니 상황 파악용으로만 쓰고, 확인은 단일 채널에서 하세요.</span></li>
-        <li><span>PC 단축키 — 스페이스 재생/일시정지, ←/→ 10초, , 와 . 프레임 이동, 1~4 채널 전환, C 캡쳐, F 전체화면.</span></li>
-      </ol>
-    </details>
   </section>
 </main>
 
@@ -884,6 +917,7 @@ var state = {
   exportCancelled: false,
   exportWidth: 0,    // 0 = original width, otherwise a cap (never upscales)
   showGps: true,
+  zoom: { scale: 1, nx: 0, ny: 0 },   // nx/ny: pan offset as a fraction of stage size
   loadToken: 0
 };
 
@@ -895,7 +929,8 @@ var els = {};
  "seek","trackTrim","trackPlayed","flagStart","flagEnd","timeCur","timeDur","frameInfo",
  "playBtn","playIcon","pauseIcon","rateCtl","continuousBtn","channels","panels","segPanel","segList","segDesc",
  "trimStartBtn","trimEndBtn","trimStartT","trimEndT","trimInfo","trimLoopBtn","exportBtn","exportCancelBtn",
- "exportProgress","exportBar","exportMsg","captures","metaLine","toast"
+ "exportProgress","exportBar","exportMsg","captures","metaLine","toast",
+ "zoomBar","zoomScale","zoomIn","zoomOut","zoomReset"
 ].forEach(function (id) { els[id] = $(id); });
 
 var toastTimer = null;
@@ -978,6 +1013,176 @@ function presentChannels(seg) {
 }
 function currentSeg() { return state.segments[state.segIndex]; }
 function activeVideo() { return state.videos[state.channel] || null; }
+
+/* ---------- video-only zoom ----------
+   Only the .videos layer is transformed, inside the stage's overflow:hidden
+   box, so the timestamp, dashboard and every control stay exactly where
+   they are. The <video> itself is scaled by the browser from the decoded
+   original frame — no canvas, no downscale — so zooming in on a plate
+   shows real original pixels. Pan is stored as a fraction of the stage
+   size, which keeps the same view across channels, segments, 2x2, resize
+   and fullscreen. */
+var ZOOM_MIN = 1, ZOOM_MAX = 6;
+
+function setStageAspect(w, h) {
+  if (!w || !h) return;
+  els.stage.style.aspectRatio = w + " / " + h;
+  // The stage wrapper caps its width from viewport height x this ratio,
+  // so the controls below stay on screen without letterboxing the video.
+  els.stage.parentElement.style.setProperty("--ar", String(w / h));
+  applyZoom();
+}
+function clampZoom() {
+  var z = state.zoom;
+  z.scale = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z.scale));
+  if (z.scale <= 1.001) { z.scale = 1; z.nx = 0; z.ny = 0; return; }
+  z.nx = Math.max(1 - z.scale, Math.min(0, z.nx));
+  z.ny = Math.max(1 - z.scale, Math.min(0, z.ny));
+}
+function applyZoom() {
+  clampZoom();
+  var z = state.zoom;
+  var r = els.stage.getBoundingClientRect();
+  if (r.width) {
+    els.videos.style.transform = z.scale === 1 ? "" :
+      "translate(" + (z.nx * r.width) + "px," + (z.ny * r.height) + "px) scale(" + z.scale + ")";
+  }
+  els.stage.classList.toggle("zoomed", z.scale > 1);
+  els.zoomScale.textContent = z.scale.toFixed(1) + "×";
+  els.zoomOut.disabled = z.scale <= 1.001;
+  els.zoomReset.disabled = z.scale <= 1.001;
+  els.zoomIn.disabled = z.scale >= ZOOM_MAX - 0.001;
+}
+/* Zoom to a scale, keeping the picture point under (x, y) — stage pixels,
+   centre by default — under that same spot. */
+function setZoom(scale, x, y) {
+  var r = els.stage.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  if (x === undefined) { x = r.width / 2; y = r.height / 2; }
+  var z = state.zoom;
+  var cx = (x - z.nx * r.width) / z.scale;
+  var cy = (y - z.ny * r.height) / z.scale;
+  z.scale = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, scale));
+  z.nx = (x - cx * z.scale) / r.width;
+  z.ny = (y - cy * z.scale) / r.height;
+  applyZoom();
+}
+function zoomBy(factor) { setZoom(state.zoom.scale * factor); }
+function resetZoom() { state.zoom = { scale: 1, nx: 0, ny: 0 }; applyZoom(); }
+
+var zoomPointers = new Map();
+var pinchStart = null, panLast = null, tapCandidate = null, lastTap = null, tapTimer = null;
+function stagePoint(e) {
+  var r = els.stage.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function handleStageTap(p) {
+  var now = Date.now();
+  if (lastTap && now - lastTap.t < 320 &&
+      Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 48) {
+    clearTimeout(tapTimer);
+    lastTap = null;
+    if (state.zoom.scale > 1.01) resetZoom();
+    else setZoom(2.5, p.x, p.y);
+    return;
+  }
+  lastTap = { x: p.x, y: p.y, t: now };
+  clearTimeout(tapTimer);
+  // A single tap still plays/pauses, once it is clear no second tap is coming.
+  tapTimer = setTimeout(function () { lastTap = null; togglePlay(); }, 320);
+}
+els.stage.addEventListener("pointerdown", function (e) {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  try { els.stage.setPointerCapture(e.pointerId); } catch (err) {}
+  zoomPointers.set(e.pointerId, stagePoint(e));
+  if (zoomPointers.size === 2) {
+    tapCandidate = null; lastTap = null; clearTimeout(tapTimer); panLast = null;
+    var pts = Array.from(zoomPointers.values());
+    var r = els.stage.getBoundingClientRect(), z = state.zoom;
+    var mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+    pinchStart = {
+      dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+      scale: z.scale, w: r.width, h: r.height,
+      cx: (mid.x - z.nx * r.width) / z.scale,
+      cy: (mid.y - z.ny * r.height) / z.scale
+    };
+  } else if (zoomPointers.size === 1) {
+    var p = stagePoint(e);
+    tapCandidate = { id: e.pointerId, x: p.x, y: p.y, t: Date.now(), moved: false };
+    panLast = p;
+  } else {
+    tapCandidate = null;
+  }
+});
+els.stage.addEventListener("pointermove", function (e) {
+  if (!zoomPointers.has(e.pointerId)) return;
+  var p = stagePoint(e);
+  zoomPointers.set(e.pointerId, p);
+  if (zoomPointers.size === 2 && pinchStart) {
+    var pts = Array.from(zoomPointers.values());
+    var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (!dist || !pinchStart.w) return;
+    var z = state.zoom;
+    z.scale = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, pinchStart.scale * dist / pinchStart.dist));
+    z.nx = ((pts[0].x + pts[1].x) / 2 - pinchStart.cx * z.scale) / pinchStart.w;
+    z.ny = ((pts[0].y + pts[1].y) / 2 - pinchStart.cy * z.scale) / pinchStart.h;
+    applyZoom();
+    return;
+  }
+  if (zoomPointers.size === 1) {
+    if (tapCandidate && Math.hypot(p.x - tapCandidate.x, p.y - tapCandidate.y) > 8) {
+      tapCandidate.moved = true;
+    }
+    if (state.zoom.scale > 1 && panLast && (!tapCandidate || tapCandidate.moved)) {
+      var r = els.stage.getBoundingClientRect();
+      if (r.width) {
+        els.stage.classList.add("panning");
+        state.zoom.nx += (p.x - panLast.x) / r.width;
+        state.zoom.ny += (p.y - panLast.y) / r.height;
+        applyZoom();
+      }
+    }
+    panLast = p;
+  }
+});
+function endZoomPointer(e) {
+  var wasTap = e.type === "pointerup" && tapCandidate && tapCandidate.id === e.pointerId &&
+    !tapCandidate.moved && Date.now() - tapCandidate.t < 400 && zoomPointers.size === 1;
+  var tapPoint = tapCandidate ? { x: tapCandidate.x, y: tapCandidate.y } : null;
+  zoomPointers.delete(e.pointerId);
+  if (zoomPointers.size < 2) pinchStart = null;
+  if (zoomPointers.size === 1) {
+    // One finger left after a pinch: pan from where it is, no jump.
+    panLast = Array.from(zoomPointers.values())[0];
+    tapCandidate = null;
+  } else if (zoomPointers.size === 0) {
+    panLast = null; tapCandidate = null;
+    els.stage.classList.remove("panning");
+  }
+  if (wasTap && tapPoint) handleStageTap(tapPoint);
+}
+els.stage.addEventListener("pointerup", endZoomPointer);
+els.stage.addEventListener("pointercancel", endZoomPointer);
+els.stage.addEventListener("wheel", function (e) {
+  e.preventDefault();
+  var p = stagePoint(e);
+  var delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? els.stage.clientHeight : 1);
+  setZoom(state.zoom.scale * Math.exp(-delta * 0.0016), p.x, p.y);
+}, { passive: false });
+/* iOS Safari page pinch would otherwise fight the video pinch. */
+["gesturestart", "gesturechange"].forEach(function (ev) {
+  els.stage.addEventListener(ev, function (e) { e.preventDefault(); });
+});
+els.stage.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+els.stage.addEventListener("dblclick", function (e) { e.preventDefault(); });
+els.zoomBar.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+els.zoomIn.addEventListener("click", function () { zoomBy(1.5); });
+els.zoomOut.addEventListener("click", function () { zoomBy(1 / 1.5); });
+els.zoomReset.addEventListener("click", resetZoom);
+window.addEventListener("resize", applyZoom);
+document.addEventListener("fullscreenchange", function () { setTimeout(applyZoom, 60); });
+applyZoom();
+/* zoom-end */
 
 /* ---------- segment loading ---------- */
 function loadFiles(files) {
@@ -1077,7 +1282,7 @@ function buildCells(seg, order) {
       v.playbackRate = state.rate;
       v.addEventListener("loadedmetadata", function () {
         if (id === state.channel && !state.quad && v.videoWidth) {
-          els.stage.style.aspectRatio = v.videoWidth + " / " + v.videoHeight;
+          setStageAspect(v.videoWidth, v.videoHeight);
         }
         renderChannels();
         updateMeta();
@@ -1104,15 +1309,16 @@ function buildCells(seg, order) {
 function applyView() {
   els.stage.classList.toggle("quad", state.quad);
   if (state.quad) {
-    els.stage.style.aspectRatio = "4 / 3";
+    setStageAspect(4, 3);
   } else {
     Object.keys(state.cells).forEach(function (id) {
       state.cells[id].style.display = id === state.channel ? "" : "none";
     });
     var v = activeVideo();
-    if (v && v.videoWidth) els.stage.style.aspectRatio = v.videoWidth + " / " + v.videoHeight;
+    if (v && v.videoWidth) setStageAspect(v.videoWidth, v.videoHeight);
   }
   els.chanBadge.textContent = chanLabel(state.channel);
+  applyZoom();   // same zoom and framing on the new channel / view
   renderChannels();
 }
 
@@ -1945,11 +2151,9 @@ document.addEventListener("drop", function (e) {
 });
 
 els.playBtn.addEventListener("click", togglePlay);
-els.bigPlay.addEventListener("click", togglePlay);
-els.stage.addEventListener("click", function (e) {
-  if (e.target === els.bigPlay || els.bigPlay.contains(e.target)) return;
-  if (e.target.tagName === "VIDEO") togglePlay();
-});
+/* Taps on the picture are handled by the zoom gestures above (single tap
+   plays/pauses, double tap zooms); this is only for keyboard activation. */
+els.bigPlay.addEventListener("click", function (e) { if (e.detail === 0) togglePlay(); });
 $("back10").addEventListener("click", function () { var v = activeVideo(); if (v) seekTo(v.currentTime - 10); });
 $("fwd10").addEventListener("click", function () { var v = activeVideo(); if (v) seekTo(v.currentTime + 10); });
 $("framePrev").addEventListener("click", function () { stepFrames(-1); });
@@ -2061,6 +2265,9 @@ document.addEventListener("keydown", function (e) {
   else if (e.key === ".") stepFrames(1);
   else if (e.key === "c" || e.key === "C") captureFrame(true);
   else if (e.key === "f" || e.key === "F") $("fsBtn").click();
+  else if (e.key === "+" || e.key === "=") zoomBy(1.5);
+  else if (e.key === "-" || e.key === "_") zoomBy(1 / 1.5);
+  else if (e.key === "0") resetZoom();
   else if (/^[1-6]$/.test(e.key)) {
     var present = presentChannels(currentSeg());
     var id = present[+e.key - 1];
